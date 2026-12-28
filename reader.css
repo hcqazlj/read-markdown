@@ -34,3 +34,5 @@ body.preview .preview-content h2 { margin-top:2em; border:0; padding:0 0 0 14px;
   body.preview .preview-scroll { padding:0 }
   body.preview .preview-content { padding:28px 22px; border:0; border-radius:0; font-size:16px }
 }
+.move-up { flex:none; padding:3px 5px; border:none; border-radius:4px; background:transparent; color:var(--text-secondary); font-size:11px; cursor:pointer }
+.move-up:hover,.move-up:focus-visible { color:var(--accent); background:var(--accent-soft) }

@@ -479,27 +479,35 @@ function renderTreeLevel(parentPath, container, depth,groups) {
         if (wasOpen) expandedFolders.delete(item.path);
         renderFileTree();
       };
-      el.oncontextmenu = (e) => { e.preventDefault(); showCtxMenu(e, item); };
-      el.querySelector('.name').textContent = item.name;
-      el.querySelector('button').onclick = e => { e.stopPropagation(); deleteItem(item.path,item.isFolder); };
-      container.appendChild(el);
-      if (isOpen) renderTreeLevel(item.path, container, depth + 1,groups);
     } else {
       el.innerHTML = `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
         <span class="name"></span>
         <span class="actions"><button title="删除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg></button></span>`;
       el.onclick = () => openFile(item.path);
-      el.oncontextmenu = (e) => { e.preventDefault(); showCtxMenu(e, item); };
-      el.querySelector('.name').textContent = item.name;
-      el.querySelector('button').onclick = e => { e.stopPropagation(); deleteItem(item.path,item.isFolder); };
-      container.appendChild(el);
     }
+    el.oncontextmenu = e => { e.preventDefault(); showCtxMenu(e,item); };
+    el.querySelector('.name').textContent = item.name;
+    el.querySelector('button').onclick = e => { e.stopPropagation(); deleteItem(item.path,item.isFolder); };
+    if (item.parentPath !== '/') {
+      const up = document.createElement('button');
+      up.className = 'move-up';
+      up.textContent = '移出';
+      up.title = '移到上一级 ' + parentOf(item.parentPath);
+      up.onclick = e => { e.stopPropagation(); moveUp(item); };
+      el.querySelector('.actions').before(up);
+    }
+    container.appendChild(el);
+    if (item.isFolder && expandedFolders.has(item.path)) renderTreeLevel(item.path,container,depth+1,groups);
   }
 }
 
 // ============================================================
 // Context Menu
 // ============================================================
+function moveUp(item) {
+  return relocate(item.path,join(parentOf(item.parentPath),item.name));
+}
+
 function showCtxMenu(e, item) {
   const menu = $('ctxMenu');
   menu.replaceChildren();
@@ -510,6 +518,10 @@ function showCtxMenu(e, item) {
     button.onclick = handler;
     menu.append(button);
   }
+  if (item.parentPath !== '/') {
+    if (parentOf(item.parentPath) !== '/') action('移到上一级',()=>moveUp(item));
+    action('移到根目录',()=>relocate(item.path,join('/',item.name)));
+  }
   action('重命名',()=>promptRename(item.path));
   if (item.isFolder) {
     action('新建文件',()=>{ selectDir(item.path); promptNewFile(); });
@@ -518,7 +530,9 @@ function showCtxMenu(e, item) {
     action('导出为 ZIP',()=>exportFolderZip(item.path));
   }
   action('删除',()=>deleteItem(item.path,item.isFolder));
-  menu.style.left = e.clientX + 'px'; menu.style.top = e.clientY + 'px'; menu.style.display = 'block';
+  menu.style.display = 'block';
+  menu.style.left = Math.max(0,Math.min(e.clientX,innerWidth-menu.offsetWidth)) + 'px';
+  menu.style.top = Math.max(0,Math.min(e.clientY,innerHeight-menu.offsetHeight)) + 'px';
 }
 document.addEventListener('click', () => { $('ctxMenu').style.display = 'none'; });
 
