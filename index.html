@@ -187,17 +187,19 @@ body { font-family: var(--font); background: var(--bg); color: var(--text); heig
   .preview-content { padding:20px; }
 }
 </style>
+<link rel="stylesheet" href="reader.css">
 </head>
 <body>
 
 <!-- Header -->
 <div class="header">
-  <div class="header-brand" onclick="toggleSidebar()">
+  <div title="展开或收起文件树" class="header-brand" onclick="toggleSidebar()">
     <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg></div>
     <span>MD Editor</span>
   </div>
   <span class="filename" id="filenameBadge">未选择文件</span>
   <button class="btn" onclick="fileInput.click()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span class="label">上传</span></button>
+  <button class="btn" onclick="$('folderInput').click()">导入文件夹</button>
   <div class="separator"></div>
   <button class="btn" onclick="exportCurrentMd()" id="btnExportMd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span class="label">MD</span></button>
   <button class="btn" onclick="exportCurrentHtml()" id="btnExportHtml"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg><span class="label">HTML</span></button>
@@ -213,6 +215,8 @@ body { font-family: var(--font); background: var(--bg); color: var(--text); heig
       <button class="btn btn-sm" onclick="promptNewFile()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg> 新建文件</button>
       <button class="btn btn-sm" onclick="promptNewFolder()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg> 新建文件夹</button>
     </div>
+    <button class="btn btn-sm" id="rootDir" onclick="selectDir('/');renderFileTree()">根目录 · 拖到这里移出</button>
+    <div id="targetDir">当前位置  /</div>
     <div class="file-tree" id="fileTree"></div>
     <div class="sidebar-footer">
       <button class="btn btn-sm btn-ghost" onclick="exportAllZip()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> 导出全部</button>
@@ -264,7 +268,13 @@ body { font-family: var(--font); background: var(--bg); color: var(--text); heig
     <!-- Editor Area -->
     <div class="editor-area" id="editorArea" style="display:none">
       <div class="pane" id="previewPane">
-        <div class="pane-header">Preview</div>
+        <div class="pane-header">
+          <button class="btn btn-sm" id="prevDoc" title="后退" onclick="travel(backStack,forwardStack)">←</button>
+          <button class="btn btn-sm" id="nextDoc" title="前进" onclick="travel(forwardStack,backStack)">→</button>
+          <span id="readingPath"></span>
+          <select id="outline" aria-label="章节目录" onchange="if(value) jump(value); selectedIndex=0"></select>
+          <button class="btn btn-sm" id="fullBtn" onclick="toggleReading()">全屏</button>
+        </div>
         <div class="preview-scroll"><div class="preview-content" id="preview"></div></div>
       </div>
       <div class="divider" id="divider"></div>
@@ -287,12 +297,15 @@ body { font-family: var(--font); background: var(--bg); color: var(--text); heig
 <div class="toast" id="toast"></div>
 <div class="modal-overlay" id="modalOverlay"><div class="modal" id="modal"></div></div>
 <div class="ctx-menu" id="ctxMenu" style="display:none"></div>
-<input type="file" id="file-input" accept=".md,.markdown,.txt">
+<input type="file" id="file-input" multiple accept=".md,.markdown,.txt,image/*">
+<input type="file" id="folderInput" multiple webkitdirectory hidden>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.0/mermaid.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="purify.min.js"></script>
+<script src="workspace.js"></script>
 <script>
 // ============================================================
 // FileStore — IndexedDB persistence
@@ -364,7 +377,7 @@ let saveTimer = null;
 function initMermaid() {
   const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
   mermaid.initialize({
-    startOnLoad: false, theme: isDark ? 'dark' : 'default', securityLevel: 'loose', fontFamily: 'Inter,sans-serif',
+    startOnLoad: false, theme: isDark ? 'dark' : 'default', securityLevel: 'strict', fontFamily: 'Inter,sans-serif',
     flowchart: { useMaxWidth: true, htmlLabels: true, curve: 'basis' }, sequence: { useMaxWidth: true },
     themeVariables: isDark
       ? { primaryColor:'#818cf8', primaryTextColor:'#e2e8f0', primaryBorderColor:'#4f46e5', lineColor:'#475569', secondaryColor:'#1e293b', tertiaryColor:'#1c1e27' }
@@ -414,45 +427,71 @@ function toggleTheme() {
 // ============================================================
 // Sidebar toggle
 // ============================================================
-function toggleSidebar() { $('sidebar').classList.toggle('collapsed'); }
+function toggleSidebar() {
+  if (currentView === 'preview') {
+    $('sidebar').classList.remove('collapsed');
+    document.body.classList.toggle('show-tree');
+    return;
+  } $('sidebar').classList.toggle('collapsed'); }
 
 // ============================================================
 // File Tree Rendering
 // ============================================================
 async function renderFileTree() {
   const tree = $('fileTree');
-  tree.innerHTML = '';
-  await renderTreeLevel('/', tree, 0);
+  const groups = new Map();
+  for (const item of await store.getAll()) {
+    if (!groups.has(item.parentPath)) groups.set(item.parentPath,[]);
+    groups.get(item.parentPath).push(item);
+  }
+  tree.replaceChildren();
+  renderTreeLevel('/', tree, 0,groups);
+  tree.querySelector('.active')?.scrollIntoView({block:'nearest'});
 }
 
-async function renderTreeLevel(parentPath, container, depth) {
-  const children = await store.getChildren(parentPath);
+function renderTreeLevel(parentPath, container, depth,groups) {
+  const children = groups.get(parentPath) || [];
+  children.sort((a,b) => Number(b.isFolder)-Number(a.isFolder) || a.name.localeCompare(b.name));
   for (const item of children) {
     const el = document.createElement('div');
     el.className = 'file-tree-item' + (item.isFolder ? ' file-tree-folder' : '') + (item.path === currentFilePath ? ' active' : '');
     el.style.paddingLeft = (12 + depth * 16) + 'px';
     el.setAttribute('data-path', item.path);
+    el.title = item.path;
+    el.draggable = true;
+    el.ondragstart = e => { dragged = item.path; e.dataTransfer.setData('text/plain',item.path); };
+    el.ondragend = () => dragged = null;
+    if (item.isFolder) {
+      dropTarget(el,item.path);
+      if (selectedDir === item.path) el.classList.add('selected');
+    }
 
     if (item.isFolder) {
       const isOpen = expandedFolders.has(item.path);
       el.innerHTML = `<svg class="folder-toggle ${isOpen?'open':''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg>
-        <span class="name">${item.name}</span>
-        <span class="actions"><button onclick="event.stopPropagation();deleteItem('${item.path}',true)" title="删除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg></button></span>`;
+        <span class="name"></span>
+        <span class="actions"><button title="删除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg></button></span>`;
       el.onclick = (e) => {
         if (e.target.closest('.actions')) return;
-        if (expandedFolders.has(item.path)) expandedFolders.delete(item.path); else expandedFolders.add(item.path);
+        const wasOpen = expandedFolders.has(item.path);
+        selectDir(item.path);
+        if (wasOpen) expandedFolders.delete(item.path);
         renderFileTree();
       };
       el.oncontextmenu = (e) => { e.preventDefault(); showCtxMenu(e, item); };
+      el.querySelector('.name').textContent = item.name;
+      el.querySelector('button').onclick = e => { e.stopPropagation(); deleteItem(item.path,item.isFolder); };
       container.appendChild(el);
-      if (isOpen) await renderTreeLevel(item.path, container, depth + 1);
+      if (isOpen) renderTreeLevel(item.path, container, depth + 1,groups);
     } else {
       el.innerHTML = `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
-        <span class="name">${item.name}</span>
-        <span class="actions"><button onclick="event.stopPropagation();deleteItem('${item.path}',false)" title="删除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg></button></span>`;
+        <span class="name"></span>
+        <span class="actions"><button title="删除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg></button></span>`;
       el.onclick = () => openFile(item.path);
       el.oncontextmenu = (e) => { e.preventDefault(); showCtxMenu(e, item); };
+      el.querySelector('.name').textContent = item.name;
+      el.querySelector('button').onclick = e => { e.stopPropagation(); deleteItem(item.path,item.isFolder); };
       container.appendChild(el);
     }
   }
@@ -463,12 +502,22 @@ async function renderTreeLevel(parentPath, container, depth) {
 // ============================================================
 function showCtxMenu(e, item) {
   const menu = $('ctxMenu');
-  let html = `<div class="ctx-menu-item" onclick="promptRename('${item.path}')">&#9998; 重命名</div>`;
-  if (item.isFolder) {
-    html += `<div class="ctx-menu-item" onclick="exportFolderZip('${item.path}')">&#8615; 导出为 ZIP</div>`;
+  menu.replaceChildren();
+  function action(label,handler) {
+    const button = document.createElement('div');
+    button.className = 'ctx-menu-item';
+    button.textContent = label;
+    button.onclick = handler;
+    menu.append(button);
   }
-  html += `<div class="ctx-menu-sep"></div><div class="ctx-menu-item danger" onclick="deleteItem('${item.path}',${item.isFolder})">&#10005; 删除</div>`;
-  menu.innerHTML = html;
+  action('重命名',()=>promptRename(item.path));
+  if (item.isFolder) {
+    action('新建文件',()=>{ selectDir(item.path); promptNewFile(); });
+    action('新建文件夹',()=>{ selectDir(item.path); promptNewFolder(); });
+    action('导入文件夹',()=>{ selectDir(item.path); $('folderInput').click(); });
+    action('导出为 ZIP',()=>exportFolderZip(item.path));
+  }
+  action('删除',()=>deleteItem(item.path,item.isFolder));
   menu.style.left = e.clientX + 'px'; menu.style.top = e.clientY + 'px'; menu.style.display = 'block';
 }
 document.addEventListener('click', () => { $('ctxMenu').style.display = 'none'; });
@@ -476,31 +525,51 @@ document.addEventListener('click', () => { $('ctxMenu').style.display = 'none'; 
 // ============================================================
 // File Operations
 // ============================================================
-async function openFile(path) {
-  if (currentFilePath) await autoSave();
+async function openFile(path,anchor='',record=true,top=0) {
   const item = await store.get(path);
   if (!item || item.isFolder) return;
+  if (item.image) {
+    const url = URL.createObjectURL(item.content);
+    const img = new Image();
+    img.src = url;
+    img.style.cssText = 'max-width:85vw;max-height:85vh';
+    const dialog = document.createElement('dialog');
+    dialog.style.cssText = 'margin:auto;padding:10px;border:0;border-radius:10px';
+    dialog.append(img);
+    document.body.append(dialog);
+    dialog.onclick = () => dialog.close();
+    dialog.onclose = () => { URL.revokeObjectURL(url); dialog.remove(); };
+    dialog.showModal();
+    return;
+  }
+  clearTimeout(saveTimer);
+  await autoSave();
+  if (record && currentFilePath) { backStack.push(position()); forwardStack.length = 0; }
+  if (currentFilePath !== path) sourceEl.value = item.content || '';
   currentFilePath = path;
-  $('filenameBadge').textContent = item.name;
-  sourceEl.value = item.content || '';
+  selectDir(item.parentPath);
+  displayPath();
+  updateNav();
+  document.body.classList.remove('show-tree');
+  if (matchMedia('(max-width:768px)').matches) $('sidebar').classList.add('collapsed');
   $('toolbar').style.display = 'flex';
   $('editorArea').style.display = 'flex';
   $('emptyState').style.display = 'none';
-  mermaidId = 0;
-  renderPreview();
   updateStats();
   renderFileTree();
-  sourceEl.focus();
+  previewScroll.scrollTop = sourceEl.scrollTop = 0;
+  await renderPreview();
+  if (path !== currentFilePath) return;
+  if (anchor) jump(anchor,false);
+  else previewScroll.scrollTop = top;
 }
 
 async function autoSave() {
   if (!currentFilePath) return;
-  const item = await store.get(currentFilePath);
-  if (item && !item.isFolder) {
-    item.content = sourceEl.value;
-    item.updatedAt = Date.now();
-    await store.put(item);
-  }
+  const path = currentFilePath, content = sourceEl.value;
+  const item = await store.get(path);
+  if (item && !item.isFolder && item.content !== content && currentFilePath === path)
+    await store.put({...item,content,updatedAt:Date.now()});
 }
 
 function scheduleAutoSave() {
@@ -512,10 +581,12 @@ async function promptNewFile() {
   const name = await showPrompt('新建文件', '文件名（自动添加 .md）', 'untitled');
   if (!name) return;
   const fname = name.endsWith('.md') ? name : name + '.md';
-  const path = '/' + fname;
+  if (!validName(name)) return showToast('名称不能包含路径分隔符或为 .、..');
+  const path = join(selectedDir,fname);
+  selectDir(selectedDir);
   const existing = await store.get(path);
   if (existing) { showToast('文件已存在'); return; }
-  await store.put({ path, name: fname, content: '', isFolder: false, parentPath: '/', createdAt: Date.now(), updatedAt: Date.now() });
+  await store.put({ path, name: fname, content: '', isFolder: false, parentPath: selectedDir, createdAt: Date.now(), updatedAt: Date.now() });
   await renderFileTree();
   openFile(path);
 }
@@ -523,10 +594,12 @@ async function promptNewFile() {
 async function promptNewFolder() {
   const name = await showPrompt('新建文件夹', '文件夹名', '新文件夹');
   if (!name) return;
-  const path = '/' + name;
+  if (!validName(name)) return showToast('名称不能包含路径分隔符或为 .、..');
+  const path = join(selectedDir,name);
+  selectDir(selectedDir);
   const existing = await store.get(path);
   if (existing) { showToast('文件夹已存在'); return; }
-  await store.put({ path, name, content: '', isFolder: true, parentPath: '/', createdAt: Date.now(), updatedAt: Date.now() });
+  await store.put({ path, name, content: '', isFolder: true, parentPath: selectedDir, createdAt: Date.now(), updatedAt: Date.now() });
   expandedFolders.add(path);
   await renderFileTree();
   showToast('已创建文件夹: ' + name);
@@ -535,9 +608,12 @@ async function promptNewFolder() {
 async function deleteItem(path, isFolder) {
   const msg = isFolder ? '确定删除该文件夹及其所有文件？' : '确定删除该文件？';
   if (!confirm(msg)) return;
+  if (within(selectedDir,path)) selectDir(parentOf(path));
   if (isFolder) { await store.deleteRecursive(path); } else { await store.delete(path); }
   if (currentFilePath === path || (isFolder && currentFilePath && currentFilePath.startsWith(path + '/'))) {
     currentFilePath = null;
+    setView('both');
+    $('sidebar').classList.remove('collapsed');
     $('toolbar').style.display = 'none';
     $('editorArea').style.display = 'none';
     $('emptyState').style.display = 'flex';
@@ -553,77 +629,49 @@ async function promptRename(path) {
   if (!item) return;
   const newName = await showPrompt('重命名', '新名称', item.name);
   if (!newName || newName === item.name) return;
-  const newPath = item.parentPath + (item.parentPath === '/' ? '' : '/') + (item.isFolder ? newName : (newName.endsWith('.md') ? newName : newName + '.md'));
-  if (item.isFolder) {
-    const all = await store.getAll();
-    const children = all.filter(f => f.path.startsWith(path + '/'));
-    await store.delete(path);
-    item.path = newPath; item.name = newName; await store.put(item);
-    for (const child of children) {
-      await store.delete(child.path);
-      child.path = child.path.replace(path, newPath);
-      child.parentPath = child.parentPath.replace(path, newPath);
-      await store.put(child);
-    }
-    if (expandedFolders.has(path)) { expandedFolders.delete(path); expandedFolders.add(newPath); }
-  } else {
-    await store.delete(path);
-    const finalName = newName.endsWith('.md') ? newName : newName + '.md';
-    item.path = newPath; item.name = finalName; await store.put(item);
-    if (currentFilePath === path) { currentFilePath = newPath; $('filenameBadge').textContent = finalName; }
-  }
-  await renderFileTree();
-  showToast('已重命名');
+  if (!validName(newName)) return showToast('名称无效');
+  const name = item.isFolder || item.image || /\.(md|markdown|txt)$/i.test(newName) ? newName : newName + '.md';
+  await relocate(path,join(item.parentPath,name));
 }
 
-// Upload
-fileInput.addEventListener('change', async e => {
-  const file = e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = async ev => {
-    const name = file.name;
-    const path = '/' + name;
-    await store.put({ path, name, content: ev.target.result, isFolder: false, parentPath: '/', createdAt: Date.now(), updatedAt: Date.now() });
-    await renderFileTree();
-    openFile(path);
-    showToast('已上传: ' + name);
-  };
-  reader.readAsText(file);
-  fileInput.value = '';
-});
-
-// Drag & drop
-document.addEventListener('dragover', e => e.preventDefault());
-document.addEventListener('drop', async e => {
-  e.preventDefault();
-  const file = e.dataTransfer.files[0];
-  if (file && /\.(md|markdown|txt)$/i.test(file.name)) {
-    const reader = new FileReader();
-    reader.onload = async ev => {
-      const path = '/' + file.name;
-      await store.put({ path, name: file.name, content: ev.target.result, isFolder: false, parentPath: '/', createdAt: Date.now(), updatedAt: Date.now() });
-      await renderFileTree();
-      openFile(path);
-    };
-    reader.readAsText(file);
-  }
-});
-
-// ============================================================
-// Render & Stats
-// ============================================================
+setupImports();
+previewEl.addEventListener('click',followLink);
+let renderVersion = 0;
+let imageUrls = [];
 async function renderPreview() {
-  previewEl.innerHTML = marked.parse(sourceEl.value);
-  // Mermaid
-  const containers = previewEl.querySelectorAll('.mermaid-container');
-  for (const c of containers) {
-    const code = c.textContent.trim();
-    const uid = 'mmd_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
-    try { const { svg } = await mermaid.render(uid, code); c.innerHTML = svg; }
-    catch (e) { c.innerHTML = '<pre style="color:var(--danger);font-size:12px">Mermaid Error: '+(e.message||e)+'</pre>'; }
+  const version = ++renderVersion;
+  imageUrls.forEach(url => URL.revokeObjectURL(url));
+  imageUrls = [];
+  const fragment = DOMPurify.sanitize(marked.parse(sourceEl.value),{
+    RETURN_DOM_FRAGMENT:true, USE_PROFILES:{html:true}, FORBID_TAGS:['style','form'], FORBID_ATTR:['style']
+  });
+  const images = [];
+  for (const img of fragment.querySelectorAll('img[src]')) {
+    const raw = img.getAttribute('src');
+    if (/^(\w+:|\/\/)/.test(raw)) continue;
+    img.removeAttribute('src');
+    images.push([img,localPath(decode(raw.split(/[?#]/)[0]),currentFilePath)]);
   }
+  previewEl.replaceChildren(fragment);
   setupCollapsibleHeadings();
+  outline();
+  for (const [img,path] of images) {
+    const item = await store.get(path);
+    if (version !== renderVersion) return;
+    if (item?.image) {
+      const url = URL.createObjectURL(item.content);
+      imageUrls.push(url);
+      img.src = url;
+      await img.decode().catch(()=>{});
+    }
+  }
+  if (version !== renderVersion) return;
+  for (const c of previewEl.querySelectorAll('.mermaid-container')) {
+    if (version !== renderVersion) return;
+    const uid = 'mmd_' + version + '_' + ++mermaidId;
+    try { const {svg} = await mermaid.render(uid,c.textContent.trim()); c.innerHTML = svg; }
+    catch (e) { c.textContent = 'Mermaid Error: ' + e.message; }
+  }
 }
 
 function updateStats() {
@@ -647,7 +695,7 @@ function setupCollapsibleHeadings() {
   headings.forEach(h => {
     if (h.querySelector('.heading-toggle')) return;
     h.style.position = 'relative';
-    h.style.paddingLeft = '24px';
+
     const btn = document.createElement('button');
     btn.className = 'heading-toggle';
     btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>';
@@ -671,6 +719,9 @@ function setupCollapsibleHeadings() {
 // ============================================================
 function setView(mode) {
   currentView = mode;
+  document.body.classList.toggle('single',mode !== 'both');
+  document.body.classList.toggle('preview',mode === 'preview');
+  document.body.classList.remove('show-tree');
   ['viewBoth','viewPreview','viewSource'].forEach(id => $(id).classList.remove('active'));
   $('view'+mode.charAt(0).toUpperCase()+mode.slice(1)).classList.add('active');
   previewPane.style.display = mode === 'source' ? 'none' : '';
@@ -749,10 +800,21 @@ function exportCurrentMd() {
   showToast('已导出 ' + name);
 }
 
-function exportCurrentHtml() {
+async function exportCurrentHtml() {
   if (!currentFilePath) { showToast('请先打开一个文件'); return; }
   const name = currentFilePath.split('/').pop().replace(/\.md$/, '.html');
-  const html = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>${name}</title><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css"><style>body{font-family:-apple-system,sans-serif;max-width:900px;margin:40px auto;padding:0 24px;line-height:1.8;color:#0f172a}h1,h2{border-bottom:1px solid #e2e8f0;padding-bottom:8px}code{background:#f1f5f9;padding:2px 6px;border-radius:4px;font-size:.85em}pre{background:#f1f5f9;padding:16px;border-radius:10px;overflow-x:auto;border:1px solid #e2e8f0}pre code{background:none;padding:0}blockquote{border-left:3px solid #6366f1;padding:12px 20px;margin:0 0 16px;color:#64748b;background:rgba(99,102,241,.06)}table{border-collapse:collapse;width:100%}th,td{border:1px solid #e2e8f0;padding:10px 14px}th{background:#f8fafc}img{max-width:100%}hr{border:none;height:1px;background:linear-gradient(90deg,transparent,#cbd5e1,transparent);margin:32px 0}</style></head><body>${previewEl.innerHTML}</body></html>`;
+  const output = previewEl.cloneNode(true);
+  output.querySelectorAll('.heading-toggle').forEach(btn => btn.remove());
+  for (const img of output.querySelectorAll('img[src^="blob:"]')) {
+    const blob = await (await fetch(img.src)).blob();
+    img.src = await new Promise((resolve,reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  }
+  const html = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>${name.replaceAll('<','&lt;')}</title><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css"><style>body{font-family:-apple-system,sans-serif;max-width:900px;margin:40px auto;padding:0 24px;line-height:1.8;color:#0f172a}h1,h2{border-bottom:1px solid #e2e8f0;padding-bottom:8px}code{background:#f1f5f9;padding:2px 6px;border-radius:4px;font-size:.85em}pre{background:#f1f5f9;padding:16px;border-radius:10px;overflow-x:auto;border:1px solid #e2e8f0}pre code{background:none;padding:0}blockquote{border-left:3px solid #6366f1;padding:12px 20px;margin:0 0 16px;color:#64748b;background:rgba(99,102,241,.06)}table{border-collapse:collapse;width:100%}th,td{border:1px solid #e2e8f0;padding:10px 14px}th{background:#f8fafc}img{max-width:100%}hr{border:none;height:1px;background:linear-gradient(90deg,transparent,#cbd5e1,transparent);margin:32px 0}</style></head><body>${output.innerHTML}</body></html>`;
   downloadBlob(html, name, 'text/html');
   showToast('已导出 ' + name);
 }
@@ -798,9 +860,10 @@ function showPrompt(title, label, defaultVal) {
   return new Promise(resolve => {
     const overlay = $('modalOverlay');
     const modal = $('modal');
-    modal.innerHTML = `<h3>${title}</h3><label style="font-size:13px;color:var(--text-secondary);display:block;margin-bottom:6px">${label}</label><input type="text" id="promptInput" value="${defaultVal||''}"><div class="modal-actions"><button class="btn" id="promptCancel">取消</button><button class="btn btn-primary" id="promptOk">确定</button></div>`;
+    modal.innerHTML = `<h3>${title}</h3><label style="font-size:13px;color:var(--text-secondary);display:block;margin-bottom:6px">${label}</label><input type="text" id="promptInput" value=""><div class="modal-actions"><button class="btn" id="promptCancel">取消</button><button class="btn btn-primary" id="promptOk">确定</button></div>`;
     overlay.classList.add('show');
     const input = $('promptInput');
+    input.value = defaultVal || "";
     input.focus(); input.select();
     const close = (val) => { overlay.classList.remove('show'); resolve(val); };
     $('promptCancel').onclick = () => close(null);
@@ -848,7 +911,10 @@ const GUIDE_CONTENT = `# MD Editor 使用指南
 
 - **新建文件**：点击侧边栏顶部「新建文件」按钮
 - **新建文件夹**：点击「新建文件夹」按钮
-- **上传文件**：点击顶栏「上传」按钮，或直接拖拽 .md 文件到页面
+- **上传文件**：点击顶栏「上传」按钮，或拖入文件。导入文件夹会保留文档和图片的相对路径
+- **整理目录**：点击文件夹后新建或导入，拖动文件或文件夹到目标目录。移回顶层可拖至「根目录」
+- **报告阅读**：点击预览或全屏，使用章节目录定位标题，箭头返回或前进。按 Esc 退出全屏
+- **跨文档跳转**：例如 [结果](章节/结果.md#结论)，移动文件后请核对相对路径
 - **删除**：hover 文件/文件夹时出现删除按钮，或右键菜单
 - **重命名**：右键文件或文件夹，选择「重命名」
 
@@ -893,7 +959,7 @@ async function initDefaultDocs() {
   const lastPath = localStorage.getItem('md-last-file');
   if (lastPath) {
     const item = await store.get(lastPath);
-    if (item && !item.isFolder) openFile(lastPath);
+    if (item && !item.isFolder && !item.image) openFile(lastPath);
   }
 })();
 
