@@ -187,7 +187,7 @@ body { font-family: var(--font); background: var(--bg); color: var(--text); heig
   .preview-content { padding:20px; }
 }
 </style>
-<link rel="stylesheet" href="reader.css">
+<link rel="stylesheet" href="reader.css?v=video1">
 </head>
 <body>
 
@@ -305,7 +305,16 @@ body { font-family: var(--font); background: var(--bg); color: var(--text); heig
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.0/mermaid.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="purify.min.js"></script>
-<script src="workspace.js"></script>
+<dialog id="videoDialog" aria-labelledby="videoTitle">
+  <div class="video-bar">
+    <strong id="videoTitle"></strong>
+    <a id="videoOriginal" target="_blank" rel="noopener noreferrer">打开原视频 ↗</a>
+    <button class="btn btn-sm" onclick="this.closest('dialog').close()">关闭</button>
+  </div>
+  <video controls playsinline></video>
+  <p hidden role="status"></p>
+</dialog>
+<script src="workspace.js?v=video1"></script>
 <script>
 // ============================================================
 // FileStore — IndexedDB persistence

@@ -36,3 +36,10 @@ body.preview .preview-content h2 { margin-top:2em; border:0; padding:0 0 0 14px;
 }
 .move-up { flex:none; padding:3px 5px; border:none; border-radius:4px; background:transparent; color:var(--text-secondary); font-size:11px; cursor:pointer }
 .move-up:hover,.move-up:focus-visible { color:var(--accent); background:var(--accent-soft) }
+#videoDialog { margin:auto; width:min(94vw,1080px); border:0; border-radius:14px; background:var(--bg-card); color:var(--text); box-shadow:var(--shadow-lg) }
+#videoDialog::backdrop { background:rgba(5,10,22,.78) }
+#videoDialog video { display:block; width:100%; max-height:74dvh; background:#000 }
+.video-bar { display:flex; gap:16px; align-items:center; padding:12px 16px; font-size:14px }
+.video-bar strong { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.video-bar a { color:var(--accent); text-decoration:none; font-size:13px }
+#videoDialog p { padding:14px; font-size:14px }
