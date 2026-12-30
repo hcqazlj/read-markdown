@@ -37,3 +37,21 @@
 .word-block [contenteditable]:hover { background:var(--accent-soft) }
 .word-block [contenteditable]:focus { outline:2px solid var(--accent); outline-offset:3px }
 @media(max-width:768px){#officeScroll{padding:10px}}
+#officeTools input { height:30px; border:1px solid var(--border); border-radius:6px; background:var(--bg-card); color:var(--text); padding:3px; width:38px }
+#officeTools input[type=number] { width:62px }
+#officeTools select { max-width:165px }
+#officeTools small { font-size:12px }
+#officeBar { max-height:30vh; overflow:auto }
+.office-content.word { font:12pt/1.5 SimSun,serif; background:white; color:black; border-radius:2px; box-shadow:var(--shadow-sm) }
+.word-block p::before { content:attr(data-marker); user-select:none }
+.word-block [contenteditable] { min-height:1em }
+.office-content.slides { max-width:1320px }
+.slides section { max-width:none; background:none; padding:0; border:0 }
+.slides small { display:block; margin-bottom:6px }
+.slide-canvas { position:relative; zoom:var(--scale); overflow:hidden; background:white; color:black; font:18pt/1.15 "Microsoft YaHei",sans-serif; box-shadow:var(--shadow-sm) }
+.ppt-object { position:absolute; display:flex; flex-direction:column; pointer-events:none }
+.ppt-object p { white-space:pre-wrap; overflow-wrap:anywhere; flex-shrink:0; min-height:1em }
+.ppt-object [contenteditable] { pointer-events:auto; cursor:text }
+.ppt-object [contenteditable]:hover,.ppt-object [contenteditable]:focus { outline:2px solid var(--accent); outline-offset:2px }
+.ppt-object img { width:100%; height:100%; margin:0; object-fit:fill }
+@media(max-width:768px){.office-content.word {padding:20px!important}}

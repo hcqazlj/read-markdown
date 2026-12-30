@@ -39,6 +39,8 @@ async function downloadItem(path) {
 }
 function closeOffice() {
   if (!officeSession) return;
+  officeSession.resize?.disconnect();
+  $('officeScroll').onscroll=null;
   clearTimeout(officeSession.timer);
   for (const url of officeSession.urls) URL.revokeObjectURL(url);
   officeSession = null;
@@ -114,7 +116,20 @@ async function relationships(zip,path) {
   }
   return paths;
 }
-async function picture(session,blip,rels,container) {
+async function picture(session,blip,rels,container,palette) {
+  const svgPath=rels.get(first(blip,'svgBlip')?.getAttribute('r:embed'));
+  if (palette && svgPath && session.zip.file(svgPath)) {
+    const svg=await xmlPart(session.zip,svgPath);
+    for(const gradient of descendants(svg,'linearGradient')) {
+      const key=gradient.id.match(/@(Accent[1-6])_0\.00/i)?.[1].toLowerCase();
+      if (/^[a-f0-9]{6}$/i.test(palette[key])) {
+        for(const stop of descendants(gradient,'stop')) stop.setAttribute('stop-color','#'+palette[key]);
+      }
+    }
+    const blob=new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml'});
+    element('img',container).src=objectUrl(session,blob);
+    return;
+  }
   const path = rels.get(blip.getAttribute('r:embed'));
   const file = path && session.zip.file(path);
   if (!file || !/\.(jpe?g|png|gif|webp|bmp|svg)$/i.test(path)) return;
@@ -152,47 +167,14 @@ function readSheets(bytes,content,tools) {
   pick.onchange = draw;
   draw();
 }
-async function readSlides(session,content,tools) {
-  const path = 'ppt/presentation.xml';
-  const ids = descendants(await xmlPart(session.zip,path),'sldId');
-  const paths = await relationships(session.zip,path);
-  if (session!==officeSession) return;
-  const pick = element('select',tools);
-  const slides = [];
-  pick.onchange = ()=>slides[pick.selectedIndex]?.scrollIntoView({block:'start'});
-  content.classList.add('slides');
-  for (const id of ids) {
-    const file = paths.get(id.getAttribute('r:id'));
-    const xml = await xmlPart(session.zip,file);
-    const rels = await relationships(session.zip,file);
-    if (session!==officeSession) return;
-    const slide = element('section',content);
-    slides.push(slide);
-    const label = '第 '+slides.length+' 页';
-    element('small',slide,label+' / '+ids.length);
-    const paragraphs = descendants(xml,'p');
-    const text = p=>descendants(p,'t').map(t=>t.textContent).join('');
-    const heading = paragraphs.find(p=>text(p));
-    pick.add(new Option(label+'  '+(heading ? text(heading).slice(0,32) : '')));
-    let title = true;
-    for (const para of paragraphs) {
-      if (!text(para)) continue;
-      const line = element(title?'h2':'p',slide,text(para));
-      line.style.paddingLeft = Math.min(8,Number(first(para,'pPr')?.getAttribute('lvl'))||0)*16+'px';
-      title = false;
-    }
-    const gallery = element('div',slide,null,'gallery');
-    await Promise.all(descendants(xml,'blip').map(b=>picture(session,b,rels,gallery)));
-  }
-}
 // Update only the changed span, leaving other runs and their formatting intact.
 function editParagraph(p,value) {
   let nodes = descendants(p,'t').filter(t=>t.namespaceURI===p.namespaceURI);
   const old = nodes.map(t=>t.textContent).join('');
   if (old===value) return;
   if (!nodes.length) {
-    const run = p.appendChild(p.ownerDocument.createElementNS(p.namespaceURI,'w:r'));
-    nodes = [run.appendChild(p.ownerDocument.createElementNS(p.namespaceURI,'w:t'))];
+    const run = p.appendChild(p.ownerDocument.createElementNS(p.namespaceURI,p.prefix+':r'));
+    nodes = [run.appendChild(p.ownerDocument.createElementNS(p.namespaceURI,p.prefix+':t'))];
   }
   let start=0, end=old.length, tail=value.length;
   while (start<end && old[start]===value[start]) start++;
@@ -211,88 +193,20 @@ function editParagraph(p,value) {
   }
 }
 
-async function readWord(session,content,tools) {
-  const path = 'word/document.xml';
-  const xml = session.xml = await xmlPart(session.zip,path);
-  const rels = await relationships(session.zip,path);
-  if (session!==officeSession) return;
-  const body = first(xml,'body');
-  content.classList.add('word');
-  const status = session.status = element('small',tools,'点击正文编辑');
-  function changed() {
-    session.dirty = true;
-    status.textContent = '未保存';
-    clearTimeout(session.timer);
-    session.timer = setTimeout(()=>saveOffice().catch(()=>{}),650);
-  }
-  function paragraph(p,parent) {
-    const box = element('div',parent,null,'word-block');
-    const style = first(p,'pStyle')?.getAttribute('w:val') || '';
-    const heading = /^(?:Heading|标题)?([1-6])$/i.exec(style);
-    const line = element(heading?'h'+heading[1]:/^title$/i.test(style)?'h1':'p',box);
-    const runs = descendants(p,'r').filter(r=>r.namespaceURI===p.namespaceURI);
-    for (const run of runs) {
-      const span = element('span',line);
-      if (first(run,'b')) span.style.fontWeight='bold';
-      if (first(run,'i')) span.style.fontStyle='italic';
-      for (const part of run.children) {
-        if (part.localName==='t') span.append(part.textContent);
-        if (['br','tab','cr'].includes(part.localName)) span.append(part.localName==='tab'?'\t':'\n');
-      }
-    }
-    const complex = ['br','tab','cr','fldChar','txbxContent'].some(tag=>first(p,tag));
-    if (!complex) {
-      line.contentEditable = 'plaintext-only';
-      line.oninput = ()=>{ editParagraph(p,line.textContent); changed(); };
-      line.onkeydown = e=>{
-        if (e.key==='Enter' && !e.isComposing) {
-          e.preventDefault();
-          const next = xml.createElementNS(p.namespaceURI,'w:p');
-          p.after(next);
-          const block = paragraph(next,parent);
-          box.after(block);
-          block.firstChild.focus();
-          changed();
-        }
-      };
-    } else line.title='含域、换行或制表符的特殊段落仅支持阅读';
-    for (const image of descendants(p,'blip')) picture(session,image,rels,box);
-    return box;
-  }
-  function render(parent,container) {
-    for (const node of parent.children) {
-      if (node.localName==='p') paragraph(node,container);
-      else if (['tbl','tr','tc'].includes(node.localName)) {
-        const tag = {tbl:'table',tr:'tr',tc:'td'}[node.localName];
-        render(node,element(tag,container));
-      } else if (['sdt','sdtContent'].includes(node.localName)) render(node,container);
-    }
-  }
-  render(body,content);
-  tool(tools,'＋ 段落',()=>{
-    const p = xml.createElementNS(body.namespaceURI,'w:p');
-    body.insertBefore(p,Array.from(body.children).find(n=>n.localName==='sectPr')||null);
-    paragraph(p,content).firstChild.focus();
-    changed();
-  });
-  tool(tools,'保存',async()=>{ await saveOffice(); showToast('已保存到浏览器'); });
-  content.onkeydown = e=>{
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==='s') {e.preventDefault(); saveOffice();}
-  };
-}
-
 async function saveOffice() {
   const session = officeSession;
-  if (!session?.xml) return;
+  if (!session?.parts) return;
   if (session.saving) return session.saving;
   if (!session.dirty) return;
   session.saving = (async()=>{
     while (session.dirty) {
       session.dirty = false;
       session.status.textContent = '保存中…';
-      session.zip.file('word/document.xml',new XMLSerializer().serializeToString(session.xml));
+      for (const [path,xml] of session.parts) {
+        session.zip.file(path,new XMLSerializer().serializeToString(xml));
+      }
       const content = await session.zip.generateAsync({type:'blob',compression:'DEFLATE',
-        mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+        mimeType:session.mime});
       const item = await store.get(session.path);
       if (session!==officeSession || !item) return;
       await store.put({...item,content,updatedAt:Date.now()});
