@@ -63,18 +63,7 @@ async function readSlides(session,content,tools) {
   const edit=setupEditing(session,content,tools,false);
   const pages=[], cache=new Map();
   content.classList.add('slides');
-  pick.onchange=()=>pages[pick.selectedIndex]?.scrollIntoView({block:'start'});
-  const scroll=$('officeScroll');
-  scroll.onscroll=()=>{
-    if (session!==officeSession || !pages.length) return;
-    const top=scroll.getBoundingClientRect().top+scroll.clientHeight*.4;
-    const page=pages.findIndex(el=>el.getBoundingClientRect().bottom>=top);
-    pick.selectedIndex=page<0?pages.length-1:page;
-  };
-  const fit=()=>content.style.setProperty('--scale',String(content.clientWidth/width));
-  session.resize=new ResizeObserver(fit);
-  session.resize.observe(content);
-  fit();
+  content.style.setProperty('--scale',String(content.clientWidth/width));
   async function part(file) {
     if(!file || !session.zip.file(file)) return {rels:new Map()};
     if(!cache.has(file)) cache.set(file,{xml:await xmlPart(session.zip,file),rels:await relationships(session.zip,file)});
@@ -179,6 +168,7 @@ async function readSlides(session,content,tools) {
     if (!first(slide.xml,'spTree')) for(const para of descendants(slide.xml,'p')) element('h2',canvas,descendants(para,'t').map(t=>t.textContent).join(''));
     await Promise.all(jobs);
   }
+  if(session===officeSession && pages.length) setupDeck(session,pages,pick,width,height);
 }
 
 let clipSerial=0;

@@ -187,8 +187,8 @@ body { font-family: var(--font); background: var(--bg); color: var(--text); heig
   .preview-content { padding:20px; }
 }
 </style>
-<link rel="stylesheet" href="office.css?v=3">
-<link rel="stylesheet" href="reader.css?v=office1">
+<link rel="stylesheet" href="office.css?v=4">
+<link rel="stylesheet" href="reader.css?v=4">
 </head>
 <body>
 
@@ -212,12 +212,14 @@ body { font-family: var(--font); background: var(--bg); color: var(--text); heig
 <div class="app-body">
   <!-- Sidebar -->
   <div class="sidebar" id="sidebar">
-    <button class="btn" id="rootDir" onclick="selectDir('/');renderFileTree()" title="选择根目录，或拖放文件及文件夹到这里"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10L12 3l9 7v11H3zM9 21v-7h6v7"/></svg>根目录 <small>拖到这里移出</small></button>
     <div class="sidebar-header">
       <button class="btn btn-sm" onclick="promptNewFile()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg> 新建文件</button>
       <button class="btn btn-sm" onclick="promptNewFolder()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg> 新建文件夹</button>
     </div>
-    <div id="targetDir">当前位置  /</div>
+    <button id="rootDir" class="file-tree-item file-tree-folder" aria-expanded="true" aria-controls="fileTree" title="根目录">
+      <svg class="folder-toggle open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg>
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10L12 3l9 7v11H3zM9 21v-7h6v7"/></svg>根目录
+    </button>
     <div class="file-tree" id="fileTree"></div>
     <div class="sidebar-footer">
       <button class="btn btn-sm btn-ghost" onclick="exportAllZip()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> 导出全部</button>
@@ -240,7 +242,9 @@ body { font-family: var(--font); background: var(--bg); color: var(--text); heig
         <span id="officeTools"></span>
         <button class="btn btn-sm" onclick="downloadItem(currentFilePath)">下载文件</button>
       </div>
-      <div id="officeScroll"></div>
+      <div id="officeWork">
+        <div id="deckStage"><div id="officeScroll"></div></div>
+      </div>
     </section>
     <!-- Toolbar -->
     <div class="toolbar" id="toolbar" style="display:none">
@@ -324,11 +328,12 @@ body { font-family: var(--font); background: var(--bg); color: var(--text); heig
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="purify.min.js"></script>
 <script src="xlsx.full.min.js"></script>
-<script src="office.js?v=2"></script>
+<script src="office.js?v=4"></script>
 <script src="format.js?v=3"></script>
-<script src="layout.js?v=3"></script>
+<script src="deck.js"></script>
+<script src="layout.js?v=4"></script>
 <script src="reading.js?v=office1"></script>
-<script src="workspace.js?v=office1"></script>
+<script src="workspace.js?v=4"></script>
 <script>
 // ============================================================
 // FileStore — IndexedDB persistence
@@ -467,7 +472,7 @@ async function renderFileTree() {
     groups.get(item.parentPath).push(item);
   }
   tree.replaceChildren();
-  renderTreeLevel('/', tree, 0,groups);
+  renderTreeLevel('/', tree, 1,groups);
   tree.querySelector('.active')?.scrollIntoView({block:'nearest'});
 }
 
@@ -520,6 +525,7 @@ function renderTreeLevel(parentPath, container, depth,groups) {
       el.innerHTML = `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
         <span class="name"></span>
         <span class="actions"><button title="删除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg></button></span>`;
+      dropTarget(el,item.parentPath);
       el.onclick = () => openFile(item.path);
     }
     el.oncontextmenu = e => { e.preventDefault(); showCtxMenu(e,item); };

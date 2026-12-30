@@ -40,6 +40,8 @@ report/
 | PDFs, images, audio and video | Open files supported by your browser’s built-in viewers and players |
 | Other files | Import, move, rename, download and include in ZIP exports |
 
+For PPTX files, click a thumbnail to jump to a slide. Choose **预览** for a single-page preview or **放映** to present from the current slide. Use the arrows or Space to advance, Home and End for the first and last slides, and Esc to exit.
+
 In Word documents, choose decimal, Chinese, circled, alphabetic or Roman numbering, or a bullet style. Enter continues a list. Press Enter on an empty item to exit. The toolbar also offers strikethrough and line spacing.
 
 Click a paragraph in a DOCX or PPTX to edit it. Select text to change the font, size, color, bold, italic or underline. With no selection, formatting applies to the active paragraph. Changes are saved in the browser. Choose **下载文件** to download a copy. Fonts and layout may differ from desktop Office.
@@ -48,6 +50,7 @@ Direct video links such as MP4 files can play inside paragraphs and tables. The 
 
 ## Organize and back up your files
 
+- Click **根目录** to collapse or expand the entire tree. When dragging from your computer, check the destination shown before releasing. Drop onto a folder to import there, onto a file to import beside it, or onto the reading pane or empty space to import at the root.
 - Drag files or entire folders onto a destination. Hover to expand a nested folder, or right-click and choose **移动到…** to pick a destination.
 - Click **移出** to move up one level, or drop an item onto **根目录** to move it to the root. Check relative links after moving or renaming files. The reader leaves the Markdown source unchanged.
 - **Files are stored in IndexedDB in the current browser.** Edits leave the original files on disk untouched. There is no automatic cross-device sync. Clearing site data or ending a private browsing session can erase your files.

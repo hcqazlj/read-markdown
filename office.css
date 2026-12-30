@@ -1,5 +1,3 @@
-#rootDir { margin:10px 10px 0; justify-content:flex-start; flex-shrink:0; font-weight:600; min-height:40px }
-#rootDir small { margin-left:auto; color:var(--text-secondary); font-weight:400 }
 #rootDir.selected,#rootDir.drop-zone { color:var(--accent); background:var(--accent-soft); border-color:var(--accent) }
 .file-tree-item .name { min-width:0 }
 .file-tree-item svg,.file-tree-item .name { pointer-events:none }
@@ -64,3 +62,34 @@
 #officeTools button[aria-pressed=true] { background:var(--accent-soft); color:var(--accent); border-color:var(--accent) }
 .word-block p[data-marker]::before { margin-right:.25em }
 #officeTools small { min-width:5em; font-size:11px }
+#rootDir { border:0; background:transparent; font:600 13px var(--font); color:var(--text); padding:10px 12px; flex-shrink:0; text-align:left }
+#rootDir:is(:hover,.selected,.drop-zone) { background:var(--accent-soft); color:var(--accent) }
+#fileTree[hidden] { display:none }
+.sidebar-footer { margin-top:auto }
+#dropHint { position:fixed; bottom:36px; left:50%; transform:translateX(-50%); padding:10px 18px; color:white; background:var(--accent); border-radius:10px; z-index:800; pointer-events:none; max-width:85vw; overflow-wrap:anywhere }
+#officeWork,#deckStage { display:flex; flex:1; min-height:0; min-width:0; position:relative }
+#deckStage { flex-direction:column }
+.deck-nav:not([hidden]) { display:flex; flex-direction:column; width:clamp(158px,15vw,240px); background:var(--bg-card); border-right:1px solid var(--border) }
+.deck-title,.deck-tools,.deck-controls:not([hidden]) { display:flex; align-items:center; gap:6px }
+.deck-title { padding:10px 12px; font-weight:600; font-size:13px; justify-content:space-between }
+.deck-list { overflow:auto; flex:1; padding:6px 12px; scrollbar-width:thin; scrollbar-gutter:stable }
+.deck-thumb { width:100%; background:none; display:flex; align-items:center; cursor:pointer; border:none; margin:0 0 14px; color:var(--text-secondary); text-align:left }
+.deck-thumb > span { width:22px; font-size:11px }
+.deck-mini { flex:1; min-width:0; overflow:hidden; outline:1px solid var(--border); border-radius:3px }
+.deck-mini .slide-canvas { pointer-events:none }
+.deck-thumb:is(:hover,[aria-current]) .deck-mini { outline:2px solid var(--accent) }
+.deck-thumb[aria-current] { color:var(--accent); font-weight:bold }
+.deck-tools button:last-child { background:var(--accent); color:white }
+#office:is([data-deck=preview],[data-deck=play]) :is(#officeTools,.slides section:not(.current-slide),.slides small) { display:none }
+#office:is([data-deck=preview],[data-deck=play]) #officeScroll { display:grid; place-items:center; padding:0; overflow:hidden; min-height:0; grid-template: minmax(0,1fr) / minmax(0,1fr) }
+#office:is([data-deck=preview],[data-deck=play]) .slides { max-width:none; margin:0 }
+#office:is([data-deck=preview],[data-deck=play]) .slides section { margin:0 }
+.deck-controls { justify-content:center; padding:10px; background:var(--bg-card); font-size:13px }
+.deck-controls span { min-width:68px; text-align:center }
+.deck-controls button[hidden] { display:none }
+#office[data-deck=play] #deckStage { position:fixed; inset:0; z-index:1000; background:black }
+#office[data-deck=play] #officeScroll { background:black }
+#office[data-deck=play] .deck-controls { position:absolute; bottom:16px; left:50%; transform:translateX(-50%); border-radius:12px; transition:opacity .2s; box-shadow:var(--shadow-lg) }
+#office[data-deck=play] .quiet .deck-controls:not(:hover) { opacity:0; pointer-events:none }
+#office[data-deck=play] .quiet { cursor:none }
+@media(max-width:768px){.deck-nav:not([hidden]) { position:absolute; inset:0 auto 0 0; z-index:8; width:210px; box-shadow:var(--shadow-lg) }}

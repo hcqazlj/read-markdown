@@ -6,11 +6,16 @@ let selectedDir = '/';
 let dragged = null;
 const backStack = [], forwardStack = [];
 
+function expandRoot(open) {
+  $('fileTree').hidden=!open;
+  $('rootDir').setAttribute('aria-expanded',String(open));
+  $('rootDir').querySelector('svg').classList.toggle('open',open);
+}
+
 function selectDir(dir) {
   selectedDir = dir;
   $('rootDir').classList.toggle('selected',dir === '/');
-  $('targetDir').textContent = '当前位置  ' + dir;
-  $('targetDir').title = dir;
+  expandRoot(true);
   while (dir !== '/') {
     expandedFolders.add(dir);
     dir = parentOf(dir);
@@ -57,6 +62,7 @@ async function relocate(path,to) {
 }
 
 function dropTarget(el,dir,expand) {
+  el.dataset.destination=dir;
   let timer;
   el.ondragenter = ()=>{
     clearTimeout(timer);
@@ -134,6 +140,7 @@ async function importFiles(files,dir) {
     if (!pending.size) return showToast('没有可导入的文件');
     await batch([...pending.values()]);
   } catch { return showToast('导入失败，请检查文件权限及浏览器存储空间'); }
+  selectDir(dir);
   if (docs.length) await openFile(docs.find(p => /\/readme\.md$/i.test(p)) || docs[0]);
   else { await renderFileTree(); if (currentFilePath) renderPreview(); }
   showToast('已导入 ' + [...pending.values()].filter(i => !i.isFolder).length + ' 个文件');
@@ -145,7 +152,13 @@ function setupImports() {
     input.value = '';
   };
   selectDir('/');
-  dropTarget($('rootDir'),'/');
+  $('rootDir').onclick=()=>{
+    const open=$('fileTree').hidden;
+    selectDir('/');
+    expandRoot(open);
+    document.querySelectorAll('#fileTree .selected').forEach(el=>el.classList.remove('selected'));
+  };
+  dropTarget($('rootDir'),'/',()=>expandRoot(true));
   $('fileTree').addEventListener('drop',e=>{
     if (dragged && e.target === $('fileTree')) {
       e.preventDefault();
@@ -154,10 +167,30 @@ function setupImports() {
       relocate(path,join('/',path.split('/').pop()));
     }
   });
-  document.addEventListener('dragover',e => e.preventDefault());
+  const hint=document.createElement('div');
+  hint.id='dropHint';
+  document.body.append(hint);
+  const clear=()=>{
+    hint.hidden=true;
+    document.querySelectorAll('.drop-zone').forEach(row=>row.classList.remove('drop-zone'));
+  };
+  clear();
+  document.addEventListener('dragover',e=>{
+    e.preventDefault();
+    if (!dragged && !e.dataTransfer.types.includes('Files')) return;
+    const target=e.target.closest('[data-destination]');
+    if (dragged && !target && e.target!==$('fileTree')) return clear();
+    const dir=target?.dataset.destination||'/';
+    $('rootDir').classList.toggle('drop-zone',dir==='/');
+    hint.textContent=(dragged?'移动到 ':'导入到 ')+(dir==='/'?'根目录':dir);
+    hint.hidden=false;
+  });
+  document.addEventListener('dragleave',e=>{if (!e.relatedTarget) clear();});
+  document.addEventListener('drop',clear,true);
+  document.addEventListener('dragend',clear);
   document.addEventListener('drop',e => {
     e.preventDefault();
-    if (!dragged && e.dataTransfer.files.length) importDrop(e.dataTransfer,selectedDir);
+    if (!dragged && e.dataTransfer.files.length) importDrop(e.dataTransfer,'/');
   });
 }
 function localPath(raw,base) {

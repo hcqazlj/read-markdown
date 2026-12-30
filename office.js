@@ -39,6 +39,7 @@ async function downloadItem(path) {
 }
 function closeOffice() {
   if (!officeSession) return;
+  officeSession.closeDeck?.();
   officeSession.resize?.disconnect();
   $('officeScroll').onscroll=null;
   clearTimeout(officeSession.timer);
@@ -93,6 +94,7 @@ async function openOffice(item,top) {
   } catch (err) {
     console.warn(err);
     if (session !== officeSession) return;
+    session.closeDeck?.();
     tools.replaceChildren();
     content.textContent='无法读取此文件，可能已加密、损坏或包含不支持的内容。仍可下载原文件。';
   }
