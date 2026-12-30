@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>展翼 · show idea time · 展示创意的时间</title>
-<link rel="icon" type="image/svg+xml" href="./logo.svg?v=2">
+<title>show idea time</title>
+<link rel="icon" type="image/svg+xml" href="./logo.svg?v=3">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" id="hljs-theme">
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
@@ -47,8 +47,7 @@ body { font-family: var(--font); background: var(--bg); color: var(--text); heig
 /* ===== HEADER ===== */
 .header { display:flex; align-items:center; padding:0 12px; height:48px; border-bottom:1px solid var(--border); background:var(--bg-card); gap:6px; flex-shrink:0; z-index:20; }
 .header-brand { display:flex; align-items:center; gap:8px; margin-right:8px; cursor:pointer; border:0; background:none; color:inherit; font:inherit; white-space:nowrap; }
-.header-brand span { font-weight:700; font-size:16px; }
-.header-brand span img { margin-left:9px; vertical-align:middle; }
+.header-brand span img { display:block; }
 [data-theme="dark"] .header-brand span img { filter:brightness(1.6) saturate(.8); }
 .filename { font-size:13px; font-weight:500; margin-right:auto; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--text-secondary); }
 .separator { width:1px; height:20px; background:var(--border); margin:0 2px; }
@@ -202,9 +201,9 @@ body { font-family: var(--font); background: var(--bg); color: var(--text); heig
 
 <!-- Header -->
 <div class="header">
-  <button class="header-brand" title="展翼 · 展示创意的时间｜展开或收起文件树" aria-label="展翼 show idea time，展开或收起文件树" aria-controls="sidebar" onclick="toggleSidebar()">
-    <img src="./logo.svg?v=2" width="31" height="31" alt="">
-    <span>展翼<img src="./wordmark.svg" alt="show idea time" width="146" height="30"></span>
+  <button class="header-brand" title="show idea time｜展开或收起文件树" aria-label="show idea time，展开或收起文件树" aria-controls="sidebar" onclick="toggleSidebar()">
+    <img src="./logo.svg?v=3" width="31" height="31" alt="">
+    <span><img src="./wordmark.svg" alt="show idea time" width="146" height="30"></span>
   </button>
   <span class="filename" id="filenameBadge">未选择文件</span>
   <button class="btn" onclick="fileInput.click()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span class="label">上传</span></button>
@@ -1002,9 +1001,9 @@ function showToast(msg) { const t = $('toast'); t.textContent = msg; t.classList
 // ============================================================
 // Default docs
 // ============================================================
-const GUIDE_CONTENT = `# 展翼 使用指南
+const GUIDE_CONTENT = `# show idea time 使用指南
 
-在展翼里，你可以阅读和编辑 Markdown 报告，修改 Word 文档和幻灯片中的文字，也可以预览表格、PDF 和图片。
+在 show idea time 里，你可以阅读和编辑 Markdown 报告，修改 Word 文档和幻灯片中的文字，也可以预览表格、PDF 和图片。
 
 ## 功能概览
 
