@@ -155,6 +155,10 @@ function createScrollSync() {
   document.body.append(mirror);
   let lines = [], points = [], driver = previewScroll, pending = 0, caret = false;
   const ignore = new WeakMap();
+  let anchor = null, animation = 0, animateClick = false;
+  const panes = [sourceEl,previewScroll];
+  const limit = pane => Math.max(0,pane.scrollHeight-pane.clientHeight);
+  const clamp = (value,max)=>Math.max(0,Math.min(max,value));
   function measureSource() {
     const css = getComputedStyle(sourceEl);
     for (const key of ['fontFamily','fontSize','fontWeight','lineHeight','letterSpacing','padding','tabSize','wordBreak','overflowWrap'])
@@ -198,55 +202,140 @@ function createScrollSync() {
     }
     return 0;
   }
+  function move(pane,top) {
+    const before = pane.scrollTop;
+    pane.scrollTop = top;
+    if (before !== pane.scrollTop) ignore.set(pane,pane.scrollTop);
+  }
+
+  // Use the current pair of scroll positions as a temporary two-way mapping.
+  // Start 1:1 and rejoin the real block map beyond the visible content.
+  function anchoredTop(top,axis) {
+    const other = 1-axis;
+    const start = anchor[axis], dest = anchor[other];
+    const delta = top-start;
+    if (!delta) return dest;
+    const sign = Math.sign(delta);
+    const end = sign>0 ? panes.map(limit) : [0,0];
+    let distance = Math.abs(end[axis]-start);
+    let travel = Math.abs(end[other]-dest);
+    const span = Math.max(sourceEl.clientHeight,previewScroll.clientHeight);
+    for (const pair of points) {
+      const dx = (pair[axis]-start)*sign, dy = (pair[other]-dest)*sign;
+      if (dx>=span && dy>=span && dx<distance && dy<travel) {
+        distance=dx;
+        travel=dy;
+      }
+    }
+    const step = Math.abs(delta);
+    if (step>=distance) {
+      anchor = null;
+      return translate(top,axis);
+    }
+    const lead = Math.min(span*.25,distance/2,travel/2);
+    if (step<=lead) return dest+delta;
+    return dest+sign*(lead+(step-lead)*(travel-lead)/(distance-lead));
+  }
+
+  function locateCaret() {
+    const index = sourceEl.value.slice(0,sourceEl.selectionStart).split('\n').length-1;
+    const y = lines[index]?.offsetTop;
+    if (y == null) return;
+    const h = previewScroll.clientHeight;
+    const from = previewScroll.scrollTop;
+    const position = translate(y,0);
+    const inset = Math.min(32,h*.1);
+    const offset = Math.max(inset,Math.min(h*.6,y-sourceEl.scrollTop));
+    const visible = position-from>=inset && position-from<=h-inset;
+    const to = visible ? from : clamp(position-offset,limit(previewScroll));
+    const smooth = animateClick && Math.abs(to-from)>8 &&
+      !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    animateClick = false;
+    const begin = performance.now();
+    function frame(now) {
+      const t = smooth ? clamp((now-begin)/180,1) : 1;
+      move(previewScroll,from+(to-from)*(1-(1-t)**3));
+      anchor = panes.map(pane=>pane.scrollTop);
+      animation = t<1 ? requestAnimationFrame(frame) : 0;
+    }
+    frame(begin);
+  }
+
   function sync() {
     if (currentView !== 'both' || !points.length) return;
-    const fromSource = driver === sourceEl;
-    const target = fromSource ? previewScroll : sourceEl;
-    const max = driver.scrollHeight - driver.clientHeight;
-    let top = driver.scrollTop;
-    if (caret && fromSource) {
-      const index = sourceEl.value.slice(0,sourceEl.selectionStart).split('\n').length - 1;
-      const y = lines[index]?.offsetTop;
-      if (y == null) return;
-      const offset = Math.min(driver.clientHeight*.55,Math.max(24,y-top));
-      top = translate(y,0) - offset;
-    } else if (max > 0 && top >= max-1) {
-      top = target.scrollHeight;
-    } else if (top > 1) {
-      top = translate(top,fromSource ? 0 : 1);
+    if (caret && driver===sourceEl) {
+      if (!animation) locateCaret();
+      return;
     }
-    target.scrollTop = Math.max(0,top);
-    ignore.set(target,target.scrollTop);
+    const axis = driver===sourceEl ? 0 : 1;
+    const target = panes[1-axis];
+    const top = driver.scrollTop;
+    if (anchor && top===anchor[axis]) return move(target,anchor[1-axis]);
+    if (top<=0 || top>=limit(driver)) {
+      anchor = null;
+      move(target,top<=0 ? 0 : limit(target));
+      return;
+    }
+    move(target,anchor ? anchoredTop(top,axis) : translate(top,axis));
+  }
+  function stopAnimation() {
+    cancelAnimationFrame(animation);
+    animation = 0;
+    animateClick = false;
   }
   function refresh() {
     cancelAnimationFrame(pending);
     pending = requestAnimationFrame(()=>{ measure(); sync(); });
   }
-  for (const pane of [sourceEl,previewScroll]) {
+  function takeControl() {
+    if (!animation && !animateClick) return;
+    stopAnimation();
+    caret = false;
+  }
+  for (const pane of panes) {
+    pane.addEventListener('wheel',takeControl,{passive:true});
+    pane.addEventListener('pointerdown',takeControl);
     pane.addEventListener('scroll',()=>{
       if (currentView !== 'both') return;
       if (ignore.get(pane) === pane.scrollTop) { ignore.delete(pane); return; }
       ignore.delete(pane);
+      stopAnimation();
       driver = pane;
       caret = false;
       sync();
     });
   }
-  function locate() {
+  function locate(event) {
     if (currentView !== 'both') return;
+    stopAnimation();
+    animateClick = event?.type==='click';
     driver = sourceEl;
     caret = true;
     refresh();
   }
   sourceEl.addEventListener('click',locate);
   sourceEl.addEventListener('keyup',e=>{ if (/^(Arrow|Home|End)/.test(e.key)) locate(); });
-  sourceEl.addEventListener('input',()=>{ driver = sourceEl; caret = true; });
-  const resize = new ResizeObserver(refresh);
+  sourceEl.addEventListener('input',()=>{ stopAnimation(); driver = sourceEl; caret = true; });
+  const resize = new ResizeObserver(()=>{
+    if(currentView!=='both') {
+      stopAnimation();
+      caret = false;
+      anchor = null;
+    }
+    refresh();
+  });
   for (const el of [sourceEl,previewEl,previewScroll]) resize.observe(el);
   document.fonts.ready.then(()=>{ lines = []; refresh(); });
   return {
     refresh() { lines = []; refresh(); },
-    reset() { points = []; driver = previewScroll; caret = false; }
+    reset() {
+      stopAnimation();
+      panes.forEach(pane=>ignore.delete(pane));
+      anchor = null;
+      points = [];
+      driver = previewScroll;
+      caret = false;
+    }
   };
 }
 function youtubeSource(raw) {
