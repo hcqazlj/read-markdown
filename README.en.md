@@ -40,6 +40,8 @@ report/
 | PDFs, images, audio and video | Open files supported by your browser’s built-in viewers and players |
 | Other files | Import, move, rename, download and include in ZIP exports |
 
+In Word documents, choose decimal, Chinese, circled, alphabetic or Roman numbering, or a bullet style. Enter continues a list. Press Enter on an empty item to exit. The toolbar also offers strikethrough and line spacing.
+
 Click a paragraph in a DOCX or PPTX to edit it. Select text to change the font, size, color, bold, italic or underline. With no selection, formatting applies to the active paragraph. Changes are saved in the browser. Choose **下载文件** to download a copy. Fonts and layout may differ from desktop Office.
 
 Direct video links such as MP4 files can play inside paragraphs and tables. The reader also recognizes YouTube links and embeds. Muted autoplay depends on browser settings, network access and the video provider’s embedding permissions.

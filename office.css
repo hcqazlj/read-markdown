@@ -55,3 +55,12 @@
 .ppt-object [contenteditable]:hover,.ppt-object [contenteditable]:focus { outline:2px solid var(--accent); outline-offset:2px }
 .ppt-object img { width:100%; height:100%; margin:0; object-fit:fill }
 @media(max-width:768px){.office-content.word {padding:20px!important}}
+#officeBar:has([data-format]) #officeTools { order:2; width:100%; gap:5px; padding:6px 0 2px; border-top:1px solid var(--border) }
+#officeTools [data-format] { min-height:30px; padding:4px 9px }
+#officeTools [data-format=b] { font-weight:800 }
+#officeTools [data-format=i] { font-style:italic }
+#officeTools [data-format=u] { text-decoration:underline }
+#officeTools [data-format=strike] { text-decoration:line-through }
+#officeTools button[aria-pressed=true] { background:var(--accent-soft); color:var(--accent); border-color:var(--accent) }
+.word-block p[data-marker]::before { margin-right:.25em }
+#officeTools small { min-width:5em; font-size:11px }

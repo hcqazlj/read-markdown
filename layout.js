@@ -137,11 +137,25 @@ async function readSlides(session,content,tools) {
         else if(geometry==='roundRect'||(prop('custGeom') && first(prop('custGeom'),'arcTo'))) style.borderRadius=Math.min(w,h)*.09+'px';
         const stroke=prop('ln');
         const color=pptColor(child(stroke,'solidFill'),palette);
-        if(prop('custGeom') && drawGeometry(box,prop('custGeom'),style.backgroundColor,color,transform)) {
+        const blip=first(shape,'blip');
+        if(prop('custGeom') && drawGeometry(box,prop('custGeom'),style.backgroundColor,color,transform,!!blip)) {
           style.background='none';
         } else if(color) style.border=Math.max(1,emu(attr(stroke,'w')))+'px solid '+color;
-        const blip=first(shape,'blip');
-        if(blip) jobs.push(picture(session,blip,rels,box,palette));
+        if(blip) {
+          style.overflow='hidden';
+          style.background='none';
+          const crop=child(blip.parentElement,'srcRect');
+          const [l,t,r,b]=['l','t','r','b'].map(k=>Number(attr(crop,k)||0)/100000);
+          const frame=element('div',box,null,'ppt-crop');
+          frame.style.position='absolute';
+          for (const [size,side,start,end] of [['width','left',l,r],['height','top',t,b]]) {
+            const visible=1-start-end;
+            if (visible<=0) continue;
+            frame.style[size]=100/visible+'%';
+            frame.style[side]=-100*start/visible+'%';
+          }
+          jobs.push(picture(session,blip,rels,frame,palette));
+        }
         if(first(shape,'tbl')) {
           const table=element('table',box);
           for(const row of descendants(shape,'tr')) {
@@ -167,11 +181,14 @@ async function readSlides(session,content,tools) {
   }
 }
 
-function drawGeometry(box,geometry,fill,stroke,transform) {
+let clipSerial=0;
+function drawGeometry(box,geometry,fill,stroke,transform,clipImage) {
   const paths=descendants(geometry,'path');
   if(!paths.length) return false;
   const ns='http://www.w3.org/2000/svg';
   const fragment=document.createDocumentFragment();
+  const clip=document.createElementNS(ns,'clipPath');
+  clip.setAttribute('clipPathUnits','objectBoundingBox');
   for(const path of paths) {
     const w=Number(attr(path,'w')),h=Number(attr(path,'h'));
     if(!w||!h) return false;
@@ -189,11 +206,25 @@ function drawGeometry(box,geometry,fill,stroke,transform) {
     svg.style.transform='scale('+(attr(transform,'flipH')==='1'?-1:1)+','+(attr(transform,'flipV')==='1'?-1:1)+')';
     const curve=document.createElementNS(ns,'path');
     curve.setAttribute('d',commands.join(' '));
+    if(clipImage) {
+      const flipX=attr(transform,'flipH')==='1', flipY=attr(transform,'flipV')==='1';
+      curve.setAttribute('transform',`translate(${+flipX} ${+flipY}) scale(${(flipX?-1:1)/w} ${(flipY?-1:1)/h})`);
+      clip.append(curve);
+      continue;
+    }
     curve.setAttribute('fill',attr(path,'fill')==='none'?'none':fill||'none');
     curve.setAttribute('stroke',stroke||'none');
     curve.setAttribute('vector-effect','non-scaling-stroke');
     svg.append(curve);
     fragment.append(svg);
+  }
+  if(clipImage) {
+    const svg=document.createElementNS(ns,'svg');
+    svg.style.cssText='position:absolute;width:0;height:0';
+    clip.id='ppt-mask-'+ ++clipSerial;
+    svg.append(clip);
+    fragment.append(svg);
+    box.style.clipPath='url(#'+clip.id+')';
   }
   box.append(fragment);
   return true;
