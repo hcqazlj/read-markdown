@@ -8,6 +8,7 @@ const backStack = [], forwardStack = [];
 
 function selectDir(dir) {
   selectedDir = dir;
+  $('rootDir').classList.toggle('selected',dir === '/');
   $('targetDir').textContent = '当前位置  ' + dir;
   $('targetDir').title = dir;
   while (dir !== '/') {
@@ -46,16 +47,31 @@ async function relocate(path,to) {
   if (currentFilePath) {
     currentFilePath = mapPath(currentFilePath);
     displayPath();
-    renderPreview();
+    if (officeSession) {
+      officeSession.path = currentFilePath;
+      $('officeName').textContent = currentFilePath.slice(1);
+    } else renderPreview();
   }
   await renderFileTree();
   showToast('已移至 ' + to);
 }
 
-function dropTarget(el,dir) {
+function dropTarget(el,dir,expand) {
+  let timer;
+  el.ondragenter = ()=>{
+    clearTimeout(timer);
+    if (expand && !(dragged && within(dir,dragged))) timer = setTimeout(()=>{
+      if (el.classList.contains('drop-zone')) expand();
+    },550);
+  };
   el.ondragover = e => { e.preventDefault(); el.classList.add('drop-zone'); };
-  el.ondragleave = () => el.classList.remove('drop-zone');
+  el.ondragleave = e=>{
+    if (el.contains(e.relatedTarget)) return;
+    clearTimeout(timer);
+    el.classList.remove('drop-zone');
+  };
   el.ondrop = e => {
+    clearTimeout(timer);
     e.preventDefault();
     e.stopPropagation();
     el.classList.remove('drop-zone');
@@ -74,6 +90,7 @@ async function collect(entry,files) {
     files.push([entry.fullPath.slice(1),file]);
     return;
   }
+  files.push([entry.fullPath.slice(1),null]);
   const reader = entry.createReader();
   while (true) {
     const chunk = await new Promise((ok,fail) => reader.readEntries(ok,fail));
@@ -98,23 +115,23 @@ async function importFiles(files,dir) {
   try {
     for (const [relative,file] of files) {
       const image = /\.(png|jpe?g|gif|webp|svg|avif|bmp)$/i.test(relative);
-      if (!image && !/\.(md|markdown|txt)$/i.test(relative)) continue;
+      const text = /\.(md|markdown|txt)$/i.test(relative);
       let path = dir;
       const parts = relative.split('/');
       if (!parts.every(validName)) return showToast('无效路径 ' + relative);
       for (const [index,name] of parts.entries()) {
         const parentPath = path;
         path = join(path,name);
-        const isFolder = index < parts.length - 1;
+        const isFolder = !file || index < parts.length - 1;
         const old = existing.get(path) || pending.get(path);
         if (old && isFolder && old.isFolder) continue;
         if (old) return showToast('已取消导入，存在同名项目 ' + path);
-        const content = isFolder ? '' : image ? file : await file.text();
+        const content = isFolder ? '' : text ? await file.text() : file;
         pending.set(path,{name,path,parentPath,isFolder,content,image:!isFolder && image,createdAt:now,updatedAt:now});
         if (!isFolder && !image) docs.push(path);
       }
     }
-    if (!pending.size) return showToast('请选择 Markdown、TXT 或图片');
+    if (!pending.size) return showToast('没有可导入的文件');
     await batch([...pending.values()]);
   } catch { return showToast('导入失败，请检查文件权限及浏览器存储空间'); }
   if (docs.length) await openFile(docs.find(p => /\/readme\.md$/i.test(p)) || docs[0]);
@@ -127,7 +144,16 @@ function setupImports() {
     importFiles([...input.files].map(f => [f.webkitRelativePath || f.name,f]),selectedDir);
     input.value = '';
   };
+  selectDir('/');
   dropTarget($('rootDir'),'/');
+  $('fileTree').addEventListener('drop',e=>{
+    if (dragged && e.target === $('fileTree')) {
+      e.preventDefault();
+      const path = dragged;
+      dragged = null;
+      relocate(path,join('/',path.split('/').pop()));
+    }
+  });
   document.addEventListener('dragover',e => e.preventDefault());
   document.addEventListener('drop',e => {
     e.preventDefault();
@@ -152,7 +178,7 @@ function displayPath() {
   $('readingPath').title = currentFilePath;
   localStorage.setItem('md-last-file',currentFilePath);
 }
-function position() { return {path:currentFilePath,top:previewScroll.scrollTop}; }
+function position() { return {path:currentFilePath,top:officeSession ? $('officeScroll').scrollTop : previewScroll.scrollTop}; }
 function updateNav() {
   $('prevDoc').disabled = !backStack.length;
   $('nextDoc').disabled = !forwardStack.length;

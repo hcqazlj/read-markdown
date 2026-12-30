@@ -1,0 +1,39 @@
+#rootDir { margin:10px 10px 0; justify-content:flex-start; flex-shrink:0; font-weight:600; min-height:40px }
+#rootDir small { margin-left:auto; color:var(--text-secondary); font-weight:400 }
+#rootDir.selected,#rootDir.drop-zone { color:var(--accent); background:var(--accent-soft); border-color:var(--accent) }
+.file-tree-item .name { min-width:0 }
+.file-tree-item svg,.file-tree-item .name { pointer-events:none }
+.file-tree-item[data-ext=docx] .icon { color:#4383df }
+.file-tree-item:is([data-ext=xlsx],[data-ext=xls],[data-ext=csv]) .icon { color:#159467 }
+.file-tree-item[data-ext=pptx] .icon { color:#e0653c }
+.move-dialog { margin:auto; padding:22px; width:min(420px,90vw); border:1px solid var(--border); border-radius:12px; background:var(--bg-card); color:var(--text); overflow-wrap:anywhere }
+.move-dialog::backdrop { background:#10172866 }
+.move-dialog select { width:100%; margin:16px 0; background:var(--bg); color:var(--text); border:1px solid var(--border) }
+.move-dialog option { padding:8px }
+.office-open :is(#btnExportMd,#btnExportHtml,.statusbar) { display:none }
+#office:not([hidden]) { display:flex; flex-direction:column; min-height:0; flex:1 }
+#officeBar,#officeTools { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+#officeBar { padding:8px 14px; border-bottom:1px solid var(--border); background:var(--bg-card) }
+#officeName { flex:1; min-width:90px; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+#officeTools select { max-width:min(300px,50vw); background:var(--bg-card); color:var(--text); padding:6px; border:1px solid var(--border); border-radius:6px }
+#officeScroll { flex:1; overflow:auto; padding:24px; background:var(--bg-deep) }
+.office-content,.slides section { background:var(--bg-card); padding:clamp(16px,4vw,64px); border:1px solid var(--border); border-radius:10px; max-width:920px; margin:0 auto; line-height:1.8; overflow-wrap:anywhere }
+.office-content img,.office-content video,.office-content audio { max-width:100%; display:block; margin:12px auto }
+.office-content iframe { width:100%; height:75vh; border:none }
+.office-content pre { white-space:pre-wrap }
+.office-content table { border-collapse:collapse; width:100% }
+.office-content :is(td,th) { padding:6px 10px; border:1px solid var(--border); vertical-align:top }
+.office-content th { background:var(--bg-deep); font-weight:500 }
+.office-content.sheet { min-width:100%; width:max-content; max-width:none; padding:0; font-size:14px }
+.sheet td { min-width:90px; max-width:420px; white-space:pre-wrap }
+.sheet tr:first-child th { position:sticky; top:-24px }
+.office-content.slides { background:none; border:none; padding:0 }
+.slides section { margin-bottom:24px; scroll-margin-top:20px }
+.slides small,#officeTools small { color:var(--text-secondary) }
+.gallery { display:flex; flex-wrap:wrap; gap:12px }
+.gallery img { max-height:400px; object-fit:contain }
+.word-block { margin:5px 0; white-space:pre-wrap }
+.word-block [contenteditable] { min-height:1.8em; border-radius:3px }
+.word-block [contenteditable]:hover { background:var(--accent-soft) }
+.word-block [contenteditable]:focus { outline:2px solid var(--accent); outline-offset:3px }
+@media(max-width:768px){#officeScroll{padding:10px}}
