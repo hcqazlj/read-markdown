@@ -1,10 +1,10 @@
-# <img src="./logo.svg" width="40" alt=""> ZhanYi · 展翼
+# <img src="./logo.svg" width="40" alt=""> 展翼 <img src="./wordmark.svg" width="190" alt="show idea time">
 
 Time to let your ideas take flight.
 
 **[Open the online reader](https://hcqazlj.github.io/read-markdown/)** · [简体中文](README.md) · English
 
-ZhanYi is a browser-based document reader with Markdown editing and basic text editing for Word documents and PowerPoint slides. Import a report folder to follow links between chapters, view images and watch videos in context. Keep Word documents, presentations and spreadsheets in the same file tree.
+**show idea time** is a browser-based document reader with Markdown editing and basic text editing for Word documents and PowerPoint slides. Import a report folder to follow links between chapters, view images and watch videos in context. Keep Word documents, presentations and spreadsheets in the same file tree.
 
 ## Read a report
 

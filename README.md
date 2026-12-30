@@ -1,4 +1,4 @@
-# <img src="./logo.svg" width="40" alt=""> 展翼
+# <img src="./logo.svg" width="40" alt=""> 展翼 <img src="./wordmark.svg" width="190" alt="show idea time">
 
 展示创意的时间。
 
