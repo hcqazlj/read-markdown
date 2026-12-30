@@ -187,7 +187,7 @@ body { font-family: var(--font); background: var(--bg); color: var(--text); heig
   .preview-content { padding:20px; }
 }
 </style>
-<link rel="stylesheet" href="reader.css?v=inline2">
+<link rel="stylesheet" href="reader.css?v=toc1">
 </head>
 <body>
 
@@ -269,13 +269,20 @@ body { font-family: var(--font); background: var(--bg); color: var(--text); heig
     <div class="editor-area" id="editorArea" style="display:none">
       <div class="pane" id="previewPane">
         <div class="pane-header">
+          <button class="btn btn-sm" id="tocToggle" aria-controls="toc" onclick="toggleToc()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5h3m3 0h12M3 12h3m3 0h12M3 19h3m3 0h12"/></svg>目录</button>
           <button class="btn btn-sm" id="prevDoc" title="后退" onclick="travel(backStack,forwardStack)">←</button>
           <button class="btn btn-sm" id="nextDoc" title="前进" onclick="travel(forwardStack,backStack)">→</button>
           <span id="readingPath"></span>
           <select id="outline" aria-label="章节目录" onchange="if(value) jump(value); selectedIndex=0"></select>
           <button class="btn btn-sm" id="fullBtn" onclick="toggleReading()">全屏</button>
         </div>
-        <div class="preview-scroll"><div class="preview-content" id="preview"></div></div>
+        <div class="preview-body">
+          <nav id="toc" aria-label="章节目录">
+            <div class="toc-header">章节目录<button class="btn btn-sm" aria-label="收起目录" onclick="toggleToc(false)">‹</button></div>
+            <div id="tocList"></div>
+          </nav>
+          <div class="preview-scroll"><div class="preview-content" id="preview"></div></div>
+        </div>
       </div>
       <div class="divider" id="divider"></div>
       <div class="pane" id="sourcePane">
@@ -305,8 +312,8 @@ body { font-family: var(--font); background: var(--bg); color: var(--text); heig
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.0/mermaid.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="purify.min.js"></script>
-<script src="reading.js?v=inline2"></script>
-<script src="workspace.js?v=inline2"></script>
+<script src="reading.js?v=toc1"></script>
+<script src="workspace.js?v=toc1"></script>
 <script>
 // ============================================================
 // FileStore — IndexedDB persistence
@@ -662,6 +669,7 @@ async function renderPreview() {
   });
   embedYouTube(fragment);
   embedVideos(fragment);
+  preparePlayers(fragment);
   const images = [];
   for (const img of fragment.querySelectorAll('img[src]')) {
     const raw = img.getAttribute('src');
@@ -761,6 +769,11 @@ document.addEventListener('mouseup', () => { if (isDragging) { isDragging = fals
 // Sync scroll
 const previewScroll = previewPane.querySelector('.preview-scroll');
 const scrollSync = createScrollSync();
+previewScroll.addEventListener('scroll',scheduleTocUpdate,{passive:true});
+const tocResize = new ResizeObserver(scheduleTocUpdate);
+tocResize.observe(previewEl);
+tocResize.observe(previewScroll);
+previewScroll.addEventListener('click',()=>{ if (smallScreen.matches) toggleToc(false); });
 
 // ============================================================
 // Format Insertion
@@ -825,6 +838,10 @@ async function exportCurrentHtml() {
   if (!currentFilePath) { showToast('请先打开一个文件'); return; }
   const name = currentFilePath.split('/').pop().replace(/\.md$/, '.html');
   const output = previewEl.cloneNode(true);
+  output.querySelectorAll('.media-box').forEach(box=>{
+    const player = box.querySelector('video,iframe');
+    if (player) box.replaceWith(player);
+  });
   output.querySelectorAll('iframe[data-youtube]').forEach(frame => frame.src = frame.dataset.youtube);
   output.querySelectorAll('video[data-inline]').forEach(video => {
     video.src = video.dataset.inline;

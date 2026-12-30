@@ -44,3 +44,25 @@ body.preview .preview-content h2 { margin-top:2em; border:0; padding:0 0 0 14px;
 #sourceMirror { position:fixed; top:0; left:0; visibility:hidden; pointer-events:none; white-space:pre-wrap; overflow-wrap:break-word; height:auto; z-index:-1 }
 .preview-content iframe[data-youtube] { display:block; width:100%; aspect-ratio:16/9; margin:12px 0; border:0; border-radius:8px; background:#111 }
 .preview-content table:has(iframe[data-youtube]) { display:table; table-layout:fixed; width:100%; overflow-wrap:anywhere }
+.preview-body { display:flex; flex:1; min-height:0; position:relative; overflow:hidden }
+#toc,#tocToggle,body.preview #outline { display:none }
+body.preview #tocToggle:not([hidden]) { display:inline-flex }
+body.preview #toc:not([hidden]) { display:flex; flex-direction:column; width:clamp(210px,19vw,286px); border-right:1px solid var(--border); background:var(--bg-card) }
+.toc-header { display:flex; justify-content:space-between; align-items:center; padding:16px 16px 10px 20px; font-size:14px; font-weight:600 }
+.toc-header button { font-size:20px; line-height:1; padding:2px 8px }
+#tocList { overflow:auto; padding:0 10px 20px; overscroll-behavior:contain }
+#tocList button { display:block; width:100%; text-align:left; border:none; border-radius:6px; background:transparent; color:var(--text-secondary); font:13px/1.6 var(--font); padding:7px 10px; overflow-wrap:anywhere; cursor:pointer }
+#tocList button:hover { background:var(--bg-deep) }
+#tocList button[aria-current] { color:var(--accent); font-weight:600; background:var(--accent-soft); box-shadow:inset 3px 0 var(--accent) }
+@media(max-width:768px){
+  body.preview #toc:not([hidden]) { position:absolute; inset:0 auto 0 0; width:min(78vw,310px); z-index:6; box-shadow:var(--shadow-lg) }
+}
+.media-box { position:relative; display:block; width:min(100%,560px,76vh); margin:14px auto; aspect-ratio:16/9; border-radius:9px; overflow:hidden; background:var(--bg-deep) }
+:is(td,th) .media-box { width:min(100%,320px); margin:0 auto }
+.preview-content .media-box :is(video,iframe[data-youtube]) { width:100%; height:100%; margin:0; border:0; display:block; object-fit:contain }
+.media-box .media-status { position:absolute; inset:0; display:flex; flex-direction:column; gap:10px; align-items:center; justify-content:center; background:var(--bg-deep); color:var(--text-secondary); font:13px var(--font); pointer-events:none; text-align:center; padding:6px }
+.media-status[hidden] { display:none }
+.media-status.busy::before { content:""; width:22px; height:22px; border-radius:50%; border:3px solid var(--border-strong); border-top-color:var(--accent); animation:loading .9s linear infinite }
+.media-status a { pointer-events:auto }
+@keyframes loading { to { transform:rotate(360deg) } }
+@media(prefers-reduced-motion:reduce){ .media-status.busy::before { animation:none } }

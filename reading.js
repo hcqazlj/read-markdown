@@ -31,6 +31,44 @@ function embedVideos(fragment) {
   }
 }
 
+function preparePlayers(fragment) {
+  for (const player of fragment.querySelectorAll('video,iframe[data-youtube]')) {
+    const box = document.createElement('span');
+    const status = document.createElement('span');
+    box.className = 'media-box';
+    status.className = 'media-status busy';
+    status.setAttribute('role','status');
+    player.replaceWith(box);
+    box.append(player,status);
+    function loading(text) {
+      status.hidden = false;
+      status.classList.add('busy');
+      status.textContent = text;
+    }
+    function ready() { status.hidden = true; }
+    loading('正在加载视频…');
+    if (player.tagName === 'IFRAME') {
+      player.onload = () => { if (player.getAttribute('src')) ready(); };
+      continue;
+    }
+    player.onloadstart = ()=>loading('正在加载视频…');
+    player.onwaiting = ()=>{ if (!player.paused) loading(player.currentTime ? '正在缓冲…' : '正在加载视频…'); };
+    player.onloadeddata = player.oncanplay = player.onplaying = ready;
+    player.addEventListener('pause',()=>{ if (player.readyState >= 2 && !player.error) ready(); });
+    player.onerror = ()=>{
+      status.hidden = false;
+      status.classList.remove('busy');
+      status.textContent = '视频加载失败';
+      const url = player.dataset.inline || player.currentSrc;
+      if (!/^https?:/i.test(url)) return;
+      const link = document.createElement('a');
+      link.href = url;
+      link.textContent = '打开原视频 ↗';
+      status.append(link);
+    };
+  }
+}
+
 let videoObserver;
 function observeVideos() {
   videoObserver?.disconnect();
@@ -64,14 +102,6 @@ function observeVideos() {
       if (!document.hidden && !video.hiddenByScroll && !video.ended) video.setAttribute('data-paused','');
     };
     video.onplay = () => video.removeAttribute('data-paused');
-    video.onerror = () => {
-      if (!video.dataset.inline || video.nextElementSibling?.classList.contains('video-error')) return;
-      const fallback = document.createElement('a');
-      fallback.href = video.dataset.inline;
-      fallback.className = 'video-error';
-      fallback.textContent = '播放失败，打开原视频 ↗';
-      video.after(fallback);
-    };
     videoObserver.observe(video);
   }
 }

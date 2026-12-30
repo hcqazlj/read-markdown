@@ -168,10 +168,47 @@ async function travel(from,to) {
   updateNav();
 }
 const slug = s => s.trim().toLowerCase().replace(/[^\p{L}\p{M}\p{N}_\s-]/gu,'').replace(/\s/g,'-');
+const smallScreen = matchMedia('(max-width:768px)');
+let tocEntries = [], activeEntry, tocFrame, tocPath, tocSelection;
+function toggleToc(open = $('toc').hidden) {
+  $('toc').hidden = !open;
+  $('tocToggle').setAttribute('aria-expanded',String(open));
+  scheduleTocUpdate();
+}
+smallScreen.addEventListener('change',()=>toggleToc(!smallScreen.matches && tocEntries.length > 0));
+
+function scheduleTocUpdate() {
+  if (tocFrame) return;
+  tocFrame = requestAnimationFrame(()=>{
+    tocFrame = null;
+    if (currentView !== 'preview' || $('toc').hidden || !tocEntries.length) return;
+    const top = previewScroll.getBoundingClientRect().top + 48;
+    const atEnd = previewScroll.scrollTop > 0 &&
+      previewScroll.scrollHeight - previewScroll.clientHeight - previewScroll.scrollTop < 2;
+    let selected;
+    for (const entry of tocEntries) {
+      const rect = entry.heading.getBoundingClientRect();
+      if (!rect.height) continue;
+      if (!selected || atEnd || rect.top <= top) selected = entry.button;
+      if (!atEnd && rect.top > top) break;
+    }
+    if (tocSelection?.top === previewScroll.scrollTop) selected = tocSelection.button;
+    else tocSelection = null;
+    if (!selected || selected === activeEntry) return;
+    activeEntry?.removeAttribute('aria-current');
+    selected.setAttribute('aria-current','location');
+    activeEntry = selected;
+    selected.scrollIntoView({block:'nearest'});
+  });
+}
+
 function outline() {
   const list = $('outline');
   list.replaceChildren(new Option('章节目录',''));
   const ids = new Set();
+  tocEntries = [];
+  tocSelection = null;
+  $('tocList').replaceChildren();
   for (const h of previewEl.querySelectorAll('h1,h2,h3,h4,h5,h6')) {
     const label = h.textContent.trim();
     const base = h.id || slug(label) || 'section';
@@ -179,9 +216,28 @@ function outline() {
     while (ids.has(id)) id = base + '-' + ++n;
     ids.add(id);
     h.id = id;
+    const button = document.createElement('button');
+    button.textContent = label || id;
+    button.title = label;
+    button.onclick = ()=>{
+      if (smallScreen.matches) toggleToc(false);
+      jump(id);
+      tocSelection = {button,top:previewScroll.scrollTop};
+      scheduleTocUpdate();
+    };
+    tocEntries.push({button,heading:h,level:+h.tagName[1]});
     list.add(new Option('　'.repeat(+h.tagName[1]-1)+label,id));
   }
   list.hidden = !ids.size;
+  const rootLevel = tocEntries.reduce((min,e)=>Math.min(min,e.level),6);
+  for (const entry of tocEntries) {
+    entry.button.style.paddingLeft = (12 + 14*(entry.level-rootLevel))+'px';
+    $('tocList').append(entry.button);
+  }
+  $('tocToggle').hidden = !ids.size;
+  const changed = tocPath !== currentFilePath;
+  tocPath = ids.size ? currentFilePath : null;
+  toggleToc(!!ids.size && (changed ? !smallScreen.matches : !$('toc').hidden));
 }
 function jump(anchor,record=true) {
   const targets = [...previewEl.querySelectorAll('[id],a[name]')];
