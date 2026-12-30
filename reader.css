@@ -27,8 +27,10 @@ body.preview .preview-content h2 { margin-top:2em; border:0; padding:0 0 0 14px;
 .preview-content img { height:auto }
 @media(max-width:768px){
   .header { overflow-x:auto; padding:0 6px; gap:3px }
-  .header .btn { padding:7px }
-  .header .label,.header-brand span { display:none }
+  .header .btn { padding:6px; flex-shrink:0 }
+  .header .label,.header .separator { display:none }
+  .header-brand { margin-right:0 }
+  .header-brand span img { width:clamp(80px,24vw,126px); height:auto }
   body.preview .preview-scroll { padding:0 }
   body.preview .preview-content { padding:28px 22px; border:0; border-radius:0; font-size:16px }
 }
