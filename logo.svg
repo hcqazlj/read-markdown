@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>页舟 PageSail</title>
+  <defs>
+    <linearGradient id="sea" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#7874ff"/>
+      <stop offset="1" stop-color="#4036c7"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#sea)"/>
+  <path fill="#cbcaff" d="M10 36Q23 28 30 15V41Q21 36 10 36Z"/>
+  <path fill="white" d="M34 8Q49 18 53 34Q42 34 34 41Z"/>
+  <path fill="#78f3df" d="M8 40Q22 40 32 46Q42 39 56 38L48 49Q40 50 32 55Q24 51 16 50Z"/>
+</svg>

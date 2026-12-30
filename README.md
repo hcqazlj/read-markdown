@@ -1,8 +1,8 @@
-# Read Markdown
+# <img src="./logo.svg" width="40" alt=""> 页舟 PageSail
 
 **[打开在线阅读器](https://hcqazlj.github.io/read-markdown/)** · 简体中文 · [English](README.en.md)
 
-Read Markdown 是一个在浏览器中运行的 Markdown 阅读器和编辑器。导入整个报告文件夹，就能沿着文档里的链接查阅其他章节、图片和视频，也能在同一棵文件树中管理 Word、演示文稿和表格。
+页舟是一款在浏览器中运行的多格式文档阅读器，支持编辑 Markdown、Word 文档和幻灯片中的文字。导入整个报告文件夹，就能沿着文档里的链接查阅其他章节、图片和视频，也能在同一棵文件树中管理 Word、演示文稿和表格。
 
 ## 读一份多文件报告
 
