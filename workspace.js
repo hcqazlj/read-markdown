@@ -196,45 +196,10 @@ function jump(anchor,record=true) {
   target.animate([{backgroundColor:'rgba(99,102,241,.23)'},{backgroundColor:'transparent'}],1100);
 }
 
-function playVideo(link) {
-  const dialog = $('videoDialog');
-  const video = dialog.querySelector('video');
-  const notice = dialog.querySelector('p');
-  $('videoTitle').textContent = link.textContent.trim() || link.querySelector('img')?.alt
-    || decode(link.pathname.split('/').pop());
-  $('videoOriginal').href = link.href;
-  notice.hidden = true;
-  dialog.onclick = e => { if (e.target === dialog) dialog.close(); };
-  dialog.onclose = () => {
-    video.pause();
-    video.removeAttribute('src');
-    video.load();
-  };
-  video.onerror = () => {
-    notice.textContent = '视频加载失败或浏览器不支持该格式，请尝试打开原视频。';
-    notice.hidden = false;
-  };
-  dialog.showModal();
-  video.src = link.href;
-  video.play().catch(error => {
-    if (error.name === 'NotAllowedError') {
-      notice.textContent = '请点击播放器中的播放按钮。';
-      notice.hidden = false;
-    }
-  });
-  video.onplaying = () => { notice.hidden = true; };
-}
-
 async function followLink(e) {
   const a = e.target.closest('a[href]');
   if (!a) return;
   const href = a.getAttribute('href');
-  if (/^(https?:|\/\/)/i.test(href) && /\.(mp4|webm|m4v|mov|ogv)$/i.test(a.pathname)
-      && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
-    e.preventDefault();
-    playVideo(a);
-    return;
-  }
   if (/^(https?:|\/\/|mailto:|tel:)/i.test(href)) { a.target='_blank'; a.rel='noopener noreferrer'; return; }
   e.preventDefault();
   const [raw,...hash] = href.split('#');

@@ -187,7 +187,7 @@ body { font-family: var(--font); background: var(--bg); color: var(--text); heig
   .preview-content { padding:20px; }
 }
 </style>
-<link rel="stylesheet" href="reader.css?v=video1">
+<link rel="stylesheet" href="reader.css?v=inline2">
 </head>
 <body>
 
@@ -305,16 +305,8 @@ body { font-family: var(--font); background: var(--bg); color: var(--text); heig
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.9.0/mermaid.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="purify.min.js"></script>
-<dialog id="videoDialog" aria-labelledby="videoTitle">
-  <div class="video-bar">
-    <strong id="videoTitle"></strong>
-    <a id="videoOriginal" target="_blank" rel="noopener noreferrer">打开原视频 ↗</a>
-    <button class="btn btn-sm" onclick="this.closest('dialog').close()">关闭</button>
-  </div>
-  <video controls playsinline></video>
-  <p hidden role="status"></p>
-</dialog>
-<script src="workspace.js?v=video1"></script>
+<script src="reading.js?v=inline2"></script>
+<script src="workspace.js?v=inline2"></script>
 <script>
 // ============================================================
 // FileStore — IndexedDB persistence
@@ -375,7 +367,6 @@ const store = new FileStore();
 const fileInput = document.getElementById('file-input');
 let currentFilePath = null;
 let currentView = 'both';
-let syncScrolling = true;
 let mermaidId = 0;
 let expandedFolders = new Set(['/']);
 let saveTimer = null;
@@ -580,6 +571,7 @@ async function openFile(path,anchor='',record=true,top=0) {
   $('emptyState').style.display = 'none';
   updateStats();
   renderFileTree();
+  scrollSync.reset();
   previewScroll.scrollTop = sourceEl.scrollTop = 0;
   await renderPreview();
   if (path !== currentFilePath) return;
@@ -665,9 +657,11 @@ async function renderPreview() {
   const version = ++renderVersion;
   imageUrls.forEach(url => URL.revokeObjectURL(url));
   imageUrls = [];
-  const fragment = DOMPurify.sanitize(marked.parse(sourceEl.value),{
-    RETURN_DOM_FRAGMENT:true, USE_PROFILES:{html:true}, FORBID_TAGS:['style','form'], FORBID_ATTR:['style']
+  const fragment = DOMPurify.sanitize(renderBlocks(sourceEl.value),{
+    RETURN_DOM_FRAGMENT:true, ADD_TAGS:['iframe'], USE_PROFILES:{html:true}, FORBID_TAGS:['style','form'], FORBID_ATTR:['style','srcdoc']
   });
+  embedYouTube(fragment);
+  embedVideos(fragment);
   const images = [];
   for (const img of fragment.querySelectorAll('img[src]')) {
     const raw = img.getAttribute('src');
@@ -676,10 +670,15 @@ async function renderPreview() {
     images.push([img,localPath(decode(raw.split(/[?#]/)[0]),currentFilePath)]);
   }
   previewEl.replaceChildren(fragment);
+  mapBlocks();
+  observeVideos();
+  scrollSync.refresh();
   setupCollapsibleHeadings();
   outline();
-  for (const [img,path] of images) {
-    const item = await store.get(path);
+  const imageFiles = new Map();
+  await Promise.all(images.map(async ([img,path]) => {
+    if (!imageFiles.has(path)) imageFiles.set(path,store.get(path));
+    const item = await imageFiles.get(path);
     if (version !== renderVersion) return;
     if (item?.image) {
       const url = URL.createObjectURL(item.content);
@@ -687,7 +686,7 @@ async function renderPreview() {
       img.src = url;
       await img.decode().catch(()=>{});
     }
-  }
+  }));
   if (version !== renderVersion) return;
   for (const c of previewEl.querySelectorAll('.mermaid-container')) {
     if (version !== renderVersion) return;
@@ -761,8 +760,7 @@ document.addEventListener('mouseup', () => { if (isDragging) { isDragging = fals
 
 // Sync scroll
 const previewScroll = previewPane.querySelector('.preview-scroll');
-previewScroll.addEventListener('scroll', () => { if (!syncScrolling || currentView !== 'both') return; const r = previewScroll.scrollTop / (previewScroll.scrollHeight - previewScroll.clientHeight || 1); syncScrolling = false; sourceEl.scrollTop = r * (sourceEl.scrollHeight - sourceEl.clientHeight); setTimeout(() => syncScrolling = true, 50); });
-sourceEl.addEventListener('scroll', () => { if (!syncScrolling || currentView !== 'both') return; const r = sourceEl.scrollTop / (sourceEl.scrollHeight - sourceEl.clientHeight || 1); syncScrolling = false; previewScroll.scrollTop = r * (previewScroll.scrollHeight - previewScroll.clientHeight); setTimeout(() => syncScrolling = true, 50); });
+const scrollSync = createScrollSync();
 
 // ============================================================
 // Format Insertion
@@ -827,6 +825,11 @@ async function exportCurrentHtml() {
   if (!currentFilePath) { showToast('请先打开一个文件'); return; }
   const name = currentFilePath.split('/').pop().replace(/\.md$/, '.html');
   const output = previewEl.cloneNode(true);
+  output.querySelectorAll('iframe[data-youtube]').forEach(frame => frame.src = frame.dataset.youtube);
+  output.querySelectorAll('video[data-inline]').forEach(video => {
+    video.src = video.dataset.inline;
+    video.removeAttribute('autoplay');
+  });
   output.querySelectorAll('.heading-toggle').forEach(btn => btn.remove());
   for (const img of output.querySelectorAll('img[src^="blob:"]')) {
     const blob = await (await fetch(img.src)).blob();
@@ -837,7 +840,7 @@ async function exportCurrentHtml() {
       reader.readAsDataURL(blob);
     });
   }
-  const html = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>${name.replaceAll('<','&lt;')}</title><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css"><style>body{font-family:-apple-system,sans-serif;max-width:900px;margin:40px auto;padding:0 24px;line-height:1.8;color:#0f172a}h1,h2{border-bottom:1px solid #e2e8f0;padding-bottom:8px}code{background:#f1f5f9;padding:2px 6px;border-radius:4px;font-size:.85em}pre{background:#f1f5f9;padding:16px;border-radius:10px;overflow-x:auto;border:1px solid #e2e8f0}pre code{background:none;padding:0}blockquote{border-left:3px solid #6366f1;padding:12px 20px;margin:0 0 16px;color:#64748b;background:rgba(99,102,241,.06)}table{border-collapse:collapse;width:100%}th,td{border:1px solid #e2e8f0;padding:10px 14px}th{background:#f8fafc}img{max-width:100%}hr{border:none;height:1px;background:linear-gradient(90deg,transparent,#cbd5e1,transparent);margin:32px 0}</style></head><body>${output.innerHTML}</body></html>`;
+  const html = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>${name.replaceAll('<','&lt;')}</title><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css"><style>body{font-family:-apple-system,sans-serif;max-width:900px;margin:40px auto;padding:0 24px;line-height:1.8;color:#0f172a}h1,h2{border-bottom:1px solid #e2e8f0;padding-bottom:8px}code{background:#f1f5f9;padding:2px 6px;border-radius:4px;font-size:.85em}pre{background:#f1f5f9;padding:16px;border-radius:10px;overflow-x:auto;border:1px solid #e2e8f0}pre code{background:none;padding:0}blockquote{border-left:3px solid #6366f1;padding:12px 20px;margin:0 0 16px;color:#64748b;background:rgba(99,102,241,.06)}table{border-collapse:collapse;width:100%}th,td{border:1px solid #e2e8f0;padding:10px 14px}th{background:#f8fafc}img,video{max-width:100%}iframe[data-youtube]{width:100%;aspect-ratio:16/9;border:0}hr{border:none;height:1px;background:linear-gradient(90deg,transparent,#cbd5e1,transparent);margin:32px 0}</style></head><body>${output.innerHTML}</body></html>`;
   downloadBlob(html, name, 'text/html');
   showToast('已导出 ' + name);
 }
